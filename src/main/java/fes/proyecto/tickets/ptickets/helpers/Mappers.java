@@ -1,8 +1,15 @@
 package fes.proyecto.tickets.ptickets.helpers;
 
 import java.time.LocalDateTime;
+import java.util.Collections;
+import java.util.Set;
+
+import fes.proyecto.tickets.ptickets.dtos.HistorialEstadoDto;
+import fes.proyecto.tickets.ptickets.dtos.TicketDto;
 import fes.proyecto.tickets.ptickets.dtos.UsuarioDto;
 import fes.proyecto.tickets.ptickets.dtos.UsuarioDtoIn;
+import fes.proyecto.tickets.ptickets.entities.HistorialEstado;
+import fes.proyecto.tickets.ptickets.entities.Ticket;
 import fes.proyecto.tickets.ptickets.entities.Usuario;
 
 public class Mappers {
@@ -45,5 +52,78 @@ public class Mappers {
         entity.setActivo(true);
         entity.setGuid(dtoIn.getGuid().trim());
         return entity;
+    }
+
+    public static TicketDto toDto(Ticket entity) {
+        return toDto(entity, Collections.emptySet());
+    }
+
+    public static TicketDto toDto(Ticket entity, Set<String> transicionesPermitidas) {
+        if (entity == null) {
+            return null;
+        }
+        TicketDto dto = new TicketDto();
+        dto.setId(entity.getId());
+        dto.setGuid(entity.getGuid());
+        dto.setFolio(entity.getFolio());
+        if (entity.getUsuario() != null) {
+            dto.setUsuarioId(entity.getUsuario().getId());
+            dto.setUsuarioNombre(entity.getUsuario().getNombre());
+            dto.setUsuarioEmail(entity.getUsuario().getEmail());
+        }
+        if (entity.getAdministradorAsignado() != null) {
+            dto.setAdministradorAsignadoId(entity.getAdministradorAsignado().getId());
+            dto.setAdministradorAsignadoNombre(entity.getAdministradorAsignado().getNombre());
+        }
+        if (entity.getCategoria() != null) {
+            dto.setCategoriaId(entity.getCategoria().getId());
+            dto.setCategoriaNombre(entity.getCategoria().getNombre());
+        }
+        if (entity.getPrioridad() != null) {
+            dto.setPrioridadId(entity.getPrioridad().getId());
+            dto.setPrioridadNombre(entity.getPrioridad().getNombre());
+        }
+        if (entity.getEstado() != null) {
+            dto.setEstadoId(entity.getEstado().getId());
+            dto.setEstadoNombre(entity.getEstado().getNombre());
+        }
+        dto.setDescripcion(entity.getDescripcion());
+        dto.setDesdeCuando(entity.getDesdeCuando());
+        dto.setAreaAfectada(entity.getAreaAfectada());
+        dto.setServicioImpactado(entity.getServicioImpactado());
+        dto.setMedioTransmision(entity.getMedioTransmision());
+        dto.setFechaRegistro(entity.getFechaRegistro());
+        dto.setFechaCierre(entity.getFechaCierre());
+        dto.setCausaRaiz(entity.getCausaRaiz());
+        dto.setAccionesCorrectivas(entity.getAccionesCorrectivas());
+        dto.setPruebasPosteriores(entity.getPruebasPosteriores());
+        dto.setLeccionesAprendidas(entity.getLeccionesAprendidas());
+        dto.setDuracionInterrupcionMinutos(entity.getDuracionInterrupcionMinutos());
+        dto.setDuracionAtencionMinutos(entity.getDuracionAtencionMinutos());
+        dto.setEncuestaHabilitada(entity.isEncuestaHabilitada());
+        dto.setActivo(entity.isActivo());
+        dto.setTransicionesPermitidas(transicionesPermitidas != null ? transicionesPermitidas : Collections.emptySet());
+        return dto;
+    }
+
+    public static HistorialEstadoDto toDto(HistorialEstado entity) {
+        if (entity == null) {
+            return null;
+        }
+        HistorialEstadoDto dto = new HistorialEstadoDto();
+        dto.setId(entity.getId());
+        if (entity.getTicket() != null) {
+            dto.setTicketId(entity.getTicket().getId());
+            dto.setTicketFolio(entity.getTicket().getFolio());
+        }
+        dto.setEstadoAnterior(entity.getEstadoAnteriorNombre());
+        dto.setEstadoNuevo(entity.getEstadoNuevoNombre());
+        dto.setFechaHora(entity.getFechaHora());
+        if (entity.getUsuario() != null) {
+            dto.setUsuarioId(entity.getUsuario().getId());
+            dto.setUsuarioNombre(entity.getUsuario().getNombre());
+        }
+        dto.setMotivo(entity.getMotivo());
+        return dto;
     }
 }
