@@ -56,9 +56,10 @@ public class SecurityConfig {
                 // Registro público de usuarios por API
                 .requestMatchers(HttpMethod.POST, "/api/v1/usuarios").permitAll()
 
-                // Vistas protegidas por rol (Punto 4.10)
+                // Vistas protegidas por rol (Punto 4.10) y módulo de tickets
                 .requestMatchers("/cliente/**").hasRole("CLIENTE")
                 .requestMatchers("/admin/**").hasRole("ADMIN")
+                .requestMatchers("/tickets/**").hasAnyRole("CLIENTE", "ADMIN")
 
                 // Apartado 4.3 - Permisos por rol en API:
                 .requestMatchers(HttpMethod.DELETE, "/api/v1/usuarios/*").hasRole("ADMIN")
@@ -69,8 +70,13 @@ public class SecurityConfig {
                 // Punto 5.2 - Solo los clientes levantan tickets
                 .requestMatchers(HttpMethod.POST, "/api/v1/tickets").hasRole("CLIENTE")
 
-                // Punto 5.3 - Consulta de tickets (el businessLayer limita al cliente a los suyos)
+                // Punto 5.3 al 5.11 - Gestión y ciclo de vida de tickets
                 .requestMatchers(HttpMethod.GET, "/api/v1/tickets", "/api/v1/tickets/*").hasAnyRole("CLIENTE", "ADMIN")
+                .requestMatchers(HttpMethod.GET, "/api/v1/tickets/mis-tickets").hasRole("CLIENTE")
+                .requestMatchers(HttpMethod.PATCH, "/api/v1/tickets/*/estado").hasAnyRole("CLIENTE", "ADMIN")
+                .requestMatchers(HttpMethod.GET, "/api/v1/tickets/*/historial").hasAnyRole("CLIENTE", "ADMIN")
+                .requestMatchers(HttpMethod.POST, "/api/v1/tickets/*/aceptar-solucion").hasRole("CLIENTE")
+                .requestMatchers(HttpMethod.POST, "/api/v1/tickets/*/rechazar-solucion").hasRole("CLIENTE")
 
                 .anyRequest().authenticated())
 

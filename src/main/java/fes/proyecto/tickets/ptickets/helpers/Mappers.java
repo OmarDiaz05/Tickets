@@ -1,15 +1,19 @@
 package fes.proyecto.tickets.ptickets.helpers;
 
 import java.time.LocalDateTime;
+import java.util.Collections;
 import java.util.List;
+import java.util.Set;
 
 import org.springframework.data.domain.Page;
 
+import fes.proyecto.tickets.ptickets.dtos.HistorialEstadoDto;
 import fes.proyecto.tickets.ptickets.dtos.PaginaDto;
 import fes.proyecto.tickets.ptickets.dtos.TicketDto;
 import fes.proyecto.tickets.ptickets.dtos.TicketDtoIn;
 import fes.proyecto.tickets.ptickets.dtos.UsuarioDto;
 import fes.proyecto.tickets.ptickets.dtos.UsuarioDtoIn;
+import fes.proyecto.tickets.ptickets.entities.HistorialEstado;
 import fes.proyecto.tickets.ptickets.entities.Ticket;
 import fes.proyecto.tickets.ptickets.entities.Usuario;
 
@@ -33,24 +37,53 @@ public class Mappers {
     }
 
     public static TicketDto toDto(Ticket entity) {
+        return toDto(entity, Collections.emptySet());
+    }
+
+    public static TicketDto toDto(Ticket entity, Set<String> transicionesPermitidas) {
         if (entity == null) {
             return null;
         }
         TicketDto dto = new TicketDto();
         dto.setId(entity.getId());
+        dto.setGuid(entity.getGuid());
         dto.setFolio(entity.getFolio());
 
         Usuario cliente = entity.getUsuario();
         if (cliente != null) {
+            dto.setUsuarioId(cliente.getId());
+            dto.setUsuarioNombre(cliente.getNombre());
+            dto.setUsuarioEmail(cliente.getEmail());
             dto.setNombreCliente(cliente.getNombre());
             dto.setCorreoCliente(cliente.getEmail());
         }
-        Usuario admin = entity.getAdministradorAsignado();
-        dto.setAdministradorAsignado(admin != null ? admin.getNombre() : null);
 
-        dto.setCategoria(entity.getCategoria() != null ? entity.getCategoria().getNombre() : null);
-        dto.setPrioridad(entity.getPrioridad() != null ? entity.getPrioridad().getNombre() : null);
-        dto.setEstado(entity.getEstado() != null ? entity.getEstado().getNombre() : null);
+        Usuario admin = entity.getAdministradorAsignado();
+        if (admin != null) {
+            dto.setAdministradorAsignadoId(admin.getId());
+            dto.setAdministradorAsignadoNombre(admin.getNombre());
+            dto.setAdministradorAsignado(admin.getNombre());
+        } else {
+            dto.setAdministradorAsignado(null);
+        }
+
+        if (entity.getCategoria() != null) {
+            dto.setCategoriaId(entity.getCategoria().getId());
+            dto.setCategoriaNombre(entity.getCategoria().getNombre());
+            dto.setCategoria(entity.getCategoria().getNombre());
+        }
+
+        if (entity.getPrioridad() != null) {
+            dto.setPrioridadId(entity.getPrioridad().getId());
+            dto.setPrioridadNombre(entity.getPrioridad().getNombre());
+            dto.setPrioridad(entity.getPrioridad().getNombre());
+        }
+
+        if (entity.getEstado() != null) {
+            dto.setEstadoId(entity.getEstado().getId());
+            dto.setEstadoNombre(entity.getEstado().getNombre());
+            dto.setEstado(entity.getEstado().getNombre());
+        }
 
         dto.setDescripcion(entity.getDescripcion());
         dto.setDesdeCuando(entity.getDesdeCuando());
@@ -64,6 +97,12 @@ public class Mappers {
         dto.setAccionesCorrectivas(entity.getAccionesCorrectivas());
         dto.setPruebasPosteriores(entity.getPruebasPosteriores());
         dto.setLeccionesAprendidas(entity.getLeccionesAprendidas());
+
+        dto.setDuracionInterrupcionMinutos(entity.getDuracionInterrupcionMinutos());
+        dto.setDuracionAtencionMinutos(entity.getDuracionAtencionMinutos());
+        dto.setEncuestaHabilitada(entity.isEncuestaHabilitada());
+        dto.setActivo(entity.isActivo());
+        dto.setTransicionesPermitidas(transicionesPermitidas != null ? transicionesPermitidas : Collections.emptySet());
         return dto;
     }
 
@@ -94,6 +133,7 @@ public class Mappers {
         entity.setServicioImpactado(dtoIn.getServicioImpactado().trim());
         entity.setMedioTransmision(medio);
         entity.setGuid(dtoIn.getGuid().trim());
+        entity.setActivo(true);
         return entity;
     }
 
@@ -123,5 +163,26 @@ public class Mappers {
         entity.setActivo(true);
         entity.setGuid(dtoIn.getGuid().trim());
         return entity;
+    }
+
+    public static HistorialEstadoDto toDto(HistorialEstado entity) {
+        if (entity == null) {
+            return null;
+        }
+        HistorialEstadoDto dto = new HistorialEstadoDto();
+        dto.setId(entity.getId());
+        if (entity.getTicket() != null) {
+            dto.setTicketId(entity.getTicket().getId());
+            dto.setTicketFolio(entity.getTicket().getFolio());
+        }
+        dto.setEstadoAnterior(entity.getEstadoAnteriorNombre());
+        dto.setEstadoNuevo(entity.getEstadoNuevoNombre());
+        dto.setFechaHora(entity.getFechaHora());
+        if (entity.getUsuario() != null) {
+            dto.setUsuarioId(entity.getUsuario().getId());
+            dto.setUsuarioNombre(entity.getUsuario().getNombre());
+        }
+        dto.setMotivo(entity.getMotivo());
+        return dto;
     }
 }
