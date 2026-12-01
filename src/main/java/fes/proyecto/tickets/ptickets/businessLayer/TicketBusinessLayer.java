@@ -224,11 +224,7 @@ public class TicketBusinessLayer {
         ResultadoRegistro res = agregar(dtoIn, operador.getId());
         return obtenerPorId(res.idDto().getId());
     }
-
-    // =========================================================================
-    // Apartado 5.3 — Consultas y filtros
-    // =========================================================================
-
+    // punto 5.3 consultas y filtros
     @Transactional(readOnly = true)
     public PaginaDto<TicketDto> obtenerTodos(TicketFiltroDto filtroDto, int page, int size, UsuarioAutenticado sesion) {
         TicketFiltroDto f = filtroDto != null ? filtroDto : new TicketFiltroDto();
@@ -314,9 +310,9 @@ public class TicketBusinessLayer {
                 .toList();
     }
 
-    // =========================================================================
-    // Apartado 5.4 al 5.11 — Ciclo de vida, transiciones e historial
-    // =========================================================================
+
+    // punto 5.4 al 5.11  Ciclo de vida, transiciones e historial
+
 
     public boolean esTransicionPermitida(String estadoActual, String nuevoEstado) {
         if (estadoActual == null || nuevoEstado == null) {
@@ -435,7 +431,12 @@ public class TicketBusinessLayer {
 
         if (esAdmin) {
             if (ESTADO_RESUELTO.equalsIgnoreCase(estadoActual) && ESTADO_CERRADO.equalsIgnoreCase(nuevoEstado)) {
-                throw new AccesoDenegadoException("Solo el cliente que reportó la falla puede confirmar la solución y cerrar el ticket.");
+                throw new AccesoDenegadoException(
+                        "Solo el cliente que reportó la falla puede confirmar la solución y cerrar el ticket.");
+            }
+            if (ESTADO_RESUELTO.equalsIgnoreCase(estadoActual) && ESTADO_EN_PROCESO.equalsIgnoreCase(nuevoEstado)) {
+                throw new AccesoDenegadoException(
+                        "Solo el cliente que reportó la falla puede rechazar la solución y regresar el ticket a En proceso.");
             }
         } else if (esCliente) {
             if (ticket.getUsuario() != null && ticket.getUsuario().getId() != usuarioOperador.getId()) {

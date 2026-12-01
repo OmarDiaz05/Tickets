@@ -8,7 +8,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 /**
- * DTO de entrada para solicitud de cambio de estado de un ticket (Apartado 5.5).
+ * DTO de entrada para solicitud de cambio de estado de un ticket, punto 5.5
  */
 @Setter
 @Getter

@@ -8,7 +8,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 /**
- * Apartado 5.11 — DTO para que el cliente acepte la solución (Resuelto -> Cerrado).
+ * punto 5.11 dto para que el cliente acepte la solución (Resuelto -> Cerrado).
  */
 @Setter
 @Getter

@@ -114,10 +114,6 @@ public class Mappers {
                 page.getTotalElements(), page.getTotalPages());
     }
 
-    /**
-     * Copia solo los datos que captura el cliente. Folio, estado, usuario,
-     * administrador, catálogos y fechaRegistro los asigna TicketBusinessLayer.
-     */
     public static Ticket toEntity(TicketDtoIn dtoIn) {
         if (dtoIn == null) {
             return null;

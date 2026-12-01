@@ -301,7 +301,7 @@
 
         </div>
 
-        <!-- Columna Derecha: Acciones y Cambio de Estado (Apartado 5.5, 5.10 y 5.11) -->
+       <!-- Columna Derecha: Acciones y Cambio de Estado (Apartado 5.5, 5.10 y 5.11) -->
         <div class="col-lg-4">
             <div class="card shadow-sm border-0 rounded-3 mb-4 sticky-top" style="top: 20px;">
                 <div class="card-header bg-white py-3 border-bottom">
@@ -321,8 +321,8 @@
                         </div>
                     </div>
 
-                    <!-- Caso 2: Ticket en Resuelto (Acciones de Cliente según 5.11) -->
-                    <div th:if="${ticket.estadoNombre == 'Resuelto'}" class="d-grid gap-2">
+                    <!-- Caso 2a: Ticket en Resuelto (Acciones exclusivas del Cliente según 5.11) -->
+                    <div th:if="${ticket.estadoNombre == 'Resuelto' and !esAdmin}" class="d-grid gap-2">
                         <div class="alert alert-info small mb-3">
                             <i class="bi bi-info-circle-fill me-1"></i>
                             El ticket ha sido marcado como <strong>Resuelto</strong> por el soporte técnico. Por favor confirme si la solución funciona.
@@ -339,8 +339,14 @@
                         </button>
                     </div>
 
-                    <!-- Caso 3: Cambio de Estado por Administrador (Apartado 5.5 y 5.10) -->
-                    <div th:if="${ticket.estadoNombre != 'Cerrado' and ticket.estadoNombre != 'Resuelto'}">
+                    <!-- Caso 2b: Ticket en Resuelto visto por Administrador -->
+                    <div th:if="${ticket.estadoNombre == 'Resuelto' and esAdmin}" class="alert alert-info m-0 small">
+                        <i class="bi bi-hourglass-split me-1"></i>
+                        El ticket está en estado <strong>Resuelto</strong>. En espera de que el cliente titular acepte o rechace la solución.
+                    </div>
+
+                    <!-- Caso 3a: Cambio de Estado por Administrador (Apartado 5.5 y 5.10) -->
+                    <div th:if="${esAdmin and ticket.estadoNombre != 'Cerrado' and ticket.estadoNombre != 'Resuelto'}">
                         <label class="form-label fw-bold small text-uppercase text-muted">Siguiente Transición Permitida</label>
                         <p class="small text-muted mb-3">Seleccione el nuevo estado de acuerdo con la tabla de transiciones:</p>
 
@@ -348,11 +354,18 @@
                             <button th:each="dest : ${ticket.transicionesPermitidas}"
                                     type="button"
                                     class="btn btn-outline-primary text-start fw-semibold py-2 d-flex justify-content-between align-items-center"
-                                    th:onclick="'prepararCambioEstado(\'' + ${dest} + '\')'">
+                                    th:data-estado="${dest}"
+                                    onclick="prepararCambioEstado(this.getAttribute('data-estado'))">
                                 <span><i class="bi bi-arrow-right-circle-fill me-2"></i> Pasar a <strong th:text="${dest}"></strong></span>
                                 <i class="bi bi-chevron-right small text-muted"></i>
                             </button>
                         </div>
+                    </div>
+
+                    <!-- Caso 3b: Ticket en atención visto por Cliente -->
+                    <div th:if="${!esAdmin and ticket.estadoNombre != 'Cerrado' and ticket.estadoNombre != 'Resuelto'}" class="alert alert-light border m-0 small text-muted">
+                        <i class="bi bi-tools me-1 text-primary"></i>
+                        Tu ticket está siendo atendido por el equipo técnico. Podrás aceptar o rechazar la solución cuando pase a estado <strong>Resuelto</strong>.
                     </div>
 
                 </div>

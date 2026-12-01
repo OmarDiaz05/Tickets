@@ -54,7 +54,7 @@ public class TicketDtoIn {
 
     @Size(max = 100, message = "El medio de transmisión no debe exceder 100 caracteres")
     @Schema(description = "Medio de transmisión utilizado (opcional)", example = "Cableado Ethernet UTP Cat 6")
-    private String medioTransmision; // opcional
+    private String medioTransmision; 
 
     @NotBlank(message = "El guid es obligatorio")
     @Size(max = 64, message = "El guid no debe exceder 64 caracteres")

@@ -3,7 +3,6 @@ package fes.proyecto.tickets.ptickets.controllers;
 import java.util.UUID;
 
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
@@ -13,7 +12,6 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 
 import fes.proyecto.tickets.ptickets.businessLayer.UsuarioBusinessLayer;
-import fes.proyecto.tickets.ptickets.dtos.UsuarioDto;
 import fes.proyecto.tickets.ptickets.dtos.UsuarioDtoIn;
 import fes.proyecto.tickets.ptickets.exceptions.AccesoDenegadoException;
 import fes.proyecto.tickets.ptickets.exceptions.ReglaNegocioException;
@@ -35,7 +33,7 @@ public class AuthWebController {
         if (auth != null && auth.isAuthenticated() && auth.getPrincipal() instanceof UsuarioAutenticado) {
             boolean esAdmin = auth.getAuthorities().stream()
                     .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
-            return esAdmin ? "redirect:/admin/panel" : "redirect:/cliente/tickets";
+            return esAdmin ? "redirect:/tickets/admin" : "redirect:/tickets/mis-tickets";
         }
         return "redirect:/login";
     }
@@ -58,7 +56,7 @@ public class AuthWebController {
         return "login";
     }
 
-    //registro de Cliente (Puntos 4.4 y 4.9)
+    // Registro de Cliente (Puntos 4.4 y 4.9)
 
     @GetMapping("/registro/cliente")
     public String mostrarRegistroCliente(Model model) {
@@ -92,7 +90,7 @@ public class AuthWebController {
         }
     }
 
-    // registro de Administrador (Puntos 4.5 y 4.9)
+    // Registro de Administrador (Puntos 4.5 y 4.9)
 
     @GetMapping("/registro/admin")
     public String mostrarRegistroAdmin(Model model) {
@@ -126,21 +124,15 @@ public class AuthWebController {
         }
     }
 
-    //vistas destino tras iniciar sesión según rol (Punto 4.10)
+    // Redirección hacia las vistas de tickets por rol (Punto 4.10 + Fase 5)
 
     @GetMapping("/cliente/tickets")
-    public String vistaTicketsCliente(@AuthenticationPrincipal UsuarioAutenticado usuario, Model model) {
-        UsuarioDto dto = usuarioBusinessLayer.obtenerPorId(usuario.getId());
-        model.addAttribute("nombreUsuario", dto.getNombre());
-        model.addAttribute("rolUsuario", "Cliente");
-        return "cliente/tickets";
+    public String vistaTicketsCliente() {
+        return "redirect:/tickets/mis-tickets";
     }
 
     @GetMapping("/admin/panel")
-    public String vistaPanelAdmin(@AuthenticationPrincipal UsuarioAutenticado usuario, Model model) {
-        UsuarioDto dto = usuarioBusinessLayer.obtenerPorId(usuario.getId());
-        model.addAttribute("nombreUsuario", dto.getNombre());
-        model.addAttribute("rolUsuario", "Administrador");
-        return "admin/panel";
+    public String vistaPanelAdmin() {
+        return "redirect:/tickets/admin";
     }
 }

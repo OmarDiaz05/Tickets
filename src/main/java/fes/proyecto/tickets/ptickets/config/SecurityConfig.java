@@ -26,8 +26,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 /**
- * Autenticación por sesión de servidor (cookie JSESSIONID), sin JWT.
- * Soporta tanto vistas Thymeleaf (navegador) como API REST (Postman/Swagger).
+ * Autenticación por sesión de servidor, sin JWT.
+ * Soporta tanto vistas Thymeleaf  como API REST
  */
 @Configuration
 @EnableWebSecurity
@@ -59,6 +59,8 @@ public class SecurityConfig {
                 // Vistas protegidas por rol (Punto 4.10) y módulo de tickets
                 .requestMatchers("/cliente/**").hasRole("CLIENTE")
                 .requestMatchers("/admin/**").hasRole("ADMIN")
+                .requestMatchers("/tickets/admin/**").hasRole("ADMIN")
+                .requestMatchers("/tickets/crear", "/tickets/mis-tickets").hasRole("CLIENTE")
                 .requestMatchers("/tickets/**").hasAnyRole("CLIENTE", "ADMIN")
 
                 // Apartado 4.3 - Permisos por rol en API:
@@ -94,7 +96,7 @@ public class SecurityConfig {
                     if (esPeticionHtml.matches(request)) {
                         boolean esAdmin = authentication.getAuthorities().stream()
                                 .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
-                        response.sendRedirect(esAdmin ? "/admin/panel" : "/cliente/tickets");
+                        response.sendRedirect(esAdmin ? "/tickets/admin" : "/tickets/mis-tickets");
                     } else {
                         respuestaJson.escribir(response, HttpStatus.OK,
                                 new IdDto(usuario.getId(), "Inicio de sesión exitoso"));

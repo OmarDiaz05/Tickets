@@ -11,7 +11,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 /**
- * Filtros opcionales (query params) de GET /api/v1/tickets.
+ * Filtros de GET /api/v1/tickets.
  * No incluye el usuario: la identidad sale siempre de la sesión.
  */
 @Setter

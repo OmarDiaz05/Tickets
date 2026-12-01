@@ -8,7 +8,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 /**
- * Apartado 5.11 — DTO para que el cliente rechace la solución (Resuelto -> En proceso con motivo obligatorio).
+ * punto 5.11 dTO para que el cliente rechace la solución (Resuelto -> En proceso con motivo obligatorio).
  */
 @Setter
 @Getter

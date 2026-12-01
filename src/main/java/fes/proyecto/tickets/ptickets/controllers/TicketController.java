@@ -132,7 +132,7 @@ public class TicketController {
     }
 
     @Operation(
-        summary = "Apartado 5.5 — Cambiar estado del ticket",
+        summary = "Cambiar estado del ticket",
         description = "Cambia el estado del ticket según la tabla de transiciones permitidas. Exige motivo obligatorio al pasar a 'En pausa'. Rechaza saltos inválidos y valida permisos por rol."
     )
     @ApiResponses({
@@ -155,7 +155,7 @@ public class TicketController {
     }
 
     @Operation(
-        summary = "Apartado 5.6 — Consultar historial de estados del ticket",
+        summary = "Consultar historial de estados del ticket",
         description = "Devuelve el registro cronológico de todas las transiciones de estado del ticket, incluyendo estado anterior, estado nuevo, fecha y hora, usuario responsable y motivo."
     )
     @ApiResponses({
