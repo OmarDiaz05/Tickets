@@ -37,6 +37,8 @@ dependencies {
 	// Base en memoria solo para pruebas de repositorio (no se usa al ejecutar la app)
 	testRuntimeOnly 'com.h2database:h2'
 	testAnnotationProcessor 'org.projectlombok:lombok'
+
+	implementation 'org.springframework.boot:spring-boot-starter-mail'
 }
 
 tasks.named('test') {

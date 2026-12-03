@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,14 +37,26 @@ public class UsuarioBusinessLayer {
     private final IUsuarioRepository repository;
     private final INumeroEmpleadoRepository numeroEmpleadoRepository;
     private final PasswordEncoder passwordEncoder;
+    private final VerificacionCorreoBusinessLayer verificacionCorreoBusinessLayer;
 
+    @Autowired
+    public UsuarioBusinessLayer(
+            IUsuarioRepository repository,
+            INumeroEmpleadoRepository numeroEmpleadoRepository,
+            PasswordEncoder passwordEncoder,
+            VerificacionCorreoBusinessLayer verificacionCorreoBusinessLayer) {
+        this.repository = repository;
+        this.numeroEmpleadoRepository = numeroEmpleadoRepository;
+        this.passwordEncoder = passwordEncoder;
+        this.verificacionCorreoBusinessLayer = verificacionCorreoBusinessLayer;
+    }
+
+    // Constructor de compatibilidad para pruebas unitarias existentes
     public UsuarioBusinessLayer(
             IUsuarioRepository repository,
             INumeroEmpleadoRepository numeroEmpleadoRepository,
             PasswordEncoder passwordEncoder) {
-        this.repository = repository;
-        this.numeroEmpleadoRepository = numeroEmpleadoRepository;
-        this.passwordEncoder = passwordEncoder;
+        this(repository, numeroEmpleadoRepository, passwordEncoder, null);
     }
 
     public List<UsuarioDto> obtenerTodos() {
@@ -102,6 +115,11 @@ public class UsuarioBusinessLayer {
         if (numEmpleadoAutorizado != null) {
             numEmpleadoAutorizado.setUsado(true);
             numeroEmpleadoRepository.save(numEmpleadoAutorizado);
+        }
+
+        // Generar y enviar código de verificación de 6 dígitos al cliente (Apartado 6.2)
+        if ("CLIENTE".equals(rol) && verificacionCorreoBusinessLayer != null) {
+            verificacionCorreoBusinessLayer.generarYEnviarCodigo(guardado);
         }
 
         return new ResultadoRegistro(new IdDto(guardado.getId(), "Usuario registrado con éxito"), false);

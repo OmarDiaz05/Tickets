@@ -26,8 +26,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 /**
- * Autenticación por sesión de servidor, sin JWT.
- * Soporta tanto vistas Thymeleaf  como API REST
+ * Autenticación por sesión de servidor (cookie JSESSIONID), sin JWT.
+ * Soporta tanto vistas Thymeleaf (navegador) como API REST (Postman/Swagger).
  */
 @Configuration
 @EnableWebSecurity
@@ -50,11 +50,14 @@ public class SecurityConfig {
                 // Documentación interactiva de Swagger y OpenAPI
                 .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
 
-                // Pantallas públicas de login, registro y recursos estáticos (Puntos 4.8 y 4.9)
-                .requestMatchers("/", "/login", "/registro/**", "/css/**", "/js/**", "/images/**", "/error").permitAll()
+                // Pantallas públicas de login, registro, verificación de correo y recursos estáticos (Puntos 4.8, 4.9 y 6.6)
+                .requestMatchers("/", "/login", "/registro/**", "/verificar-correo/**", "/css/**", "/js/**", "/images/**", "/error").permitAll()
 
-                // Registro público de usuarios por API
-                .requestMatchers(HttpMethod.POST, "/api/v1/usuarios").permitAll()
+                // Registro público de usuarios y verificación de correo por API (Puntos 6.3 y 6.4)
+                .requestMatchers(HttpMethod.POST,
+                        "/api/v1/usuarios",
+                        "/api/v1/usuarios/verificar-correo",
+                        "/api/v1/usuarios/reenviar-codigo").permitAll()
 
                 // Vistas protegidas por rol (Punto 4.10) y módulo de tickets
                 .requestMatchers("/cliente/**").hasRole("CLIENTE")

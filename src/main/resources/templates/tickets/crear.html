@@ -28,6 +28,11 @@
             <div th:if="${error}" class="alert alert-danger alert-dismissible fade show shadow-sm" role="alert">
                 <i class="bi bi-exclamation-triangle-fill me-2"></i>
                 <span th:text="${error}">Error al registrar ticket</span>
+                <div th:if="${#strings.containsIgnoreCase(error, 'verificar tu correo')}" class="mt-2">
+                    <a th:href="@{/verificar-correo}" class="btn btn-sm btn-outline-danger fw-semibold">
+                        Ir a verificar mi correo ahora
+                    </a>
+                </div>
                 <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
             </div>
             <div th:if="${mensaje}" class="alert alert-success alert-dismissible fade show shadow-sm" role="alert">
@@ -44,7 +49,8 @@
                     <small class="text-white-50">Apartado 5.10 — Llene la información técnica para turnar la falla al administrador disponible.</small>
                 </div>
                 <div class="card-body p-4">
-                    <form th:action="@{/tickets/crear}" th:object="${ticketDtoIn}" method="post" id="formCrearTicket">
+                    <form th:action="@{/tickets/crear}" th:object="${ticketDtoIn}" method="post" id="formCrearTicket" novalidate>
+                        <input type="hidden" id="guid" th:field="*{guid}">
 
                         <!-- Fila 1: Categoría y Prioridad -->
                         <div class="row g-3 mb-3">
@@ -52,19 +58,21 @@
                                 <label for="categoriaId" class="form-label fw-bold">
                                     Categoría de la Falla <span class="text-danger">*</span>
                                 </label>
-                                <select id="categoriaId" name="categoriaId" th:field="*{categoriaId}" class="form-select" required>
-                                    <option value="" disabled selected>-- Seleccione categoría --</option>
+                                <select id="categoriaId" th:field="*{categoriaId}" class="form-select" th:errorclass="is-invalid" required>
+                                    <option value="">-- Seleccione categoría --</option>
                                     <option th:each="cat : ${categorias}" th:value="${cat.id}" th:text="${cat.nombre}"></option>
                                 </select>
+                                <div class="invalid-feedback" th:errors="*{categoriaId}">Seleccione una categoría válida.</div>
                             </div>
                             <div class="col-md-6">
                                 <label for="prioridadId" class="form-label fw-bold">
                                     Nivel de Prioridad <span class="text-danger">*</span>
                                 </label>
-                                <select id="prioridadId" name="prioridadId" th:field="*{prioridadId}" class="form-select" required>
-                                    <option value="" disabled selected>-- Seleccione prioridad --</option>
+                                <select id="prioridadId" th:field="*{prioridadId}" class="form-select" th:errorclass="is-invalid" required>
+                                    <option value="">-- Seleccione prioridad --</option>
                                     <option th:each="prio : ${prioridades}" th:value="${prio.id}" th:text="${prio.nombre}"></option>
                                 </select>
+                                <div class="invalid-feedback" th:errors="*{prioridadId}">Seleccione una prioridad válida.</div>
                             </div>
                         </div>
 
@@ -73,8 +81,9 @@
                             <label for="descripcion" class="form-label fw-bold">
                                 Descripción Detallada del Problema <span class="text-danger">*</span>
                             </label>
-                            <textarea id="descripcion" name="descripcion" th:field="*{descripcion}" rows="4" class="form-control"
+                            <textarea id="descripcion" th:field="*{descripcion}" rows="4" class="form-control" th:errorclass="is-invalid"
                                       placeholder="Describa el comportamiento anómalo, síntomas observados, equipos involucrados o códigos de error..." required></textarea>
+                            <div class="invalid-feedback" th:errors="*{descripcion}">La descripción del problema es obligatoria.</div>
                             <div class="form-text">Sea lo más específico posible para acelerar el diagnóstico y la resolución.</div>
                         </div>
 
@@ -82,17 +91,29 @@
                         <div class="row g-3 mb-3">
                             <div class="col-md-6">
                                 <label for="desdeCuando" class="form-label fw-semibold">
-                                    <i class="bi bi-clock-history me-1 text-secondary"></i>¿Desde cuándo ocurre?
+                                    <i class="bi bi-clock-history me-1 text-secondary"></i>¿Desde cuándo ocurre? <span class="text-danger">*</span>
                                 </label>
-                                <input type="text" id="desdeCuando" name="desdeCuando" th:field="*{desdeCuando}" class="form-control"
-                                       placeholder="Ej. Hoy a las 08:30 hrs, hace 2 horas...">
+                                <input type="datetime-local" id="desdeCuando" th:field="*{desdeCuando}" class="form-control" th:errorclass="is-invalid" required>
+                                <div class="invalid-feedback" th:errors="*{desdeCuando}">Seleccione una fecha y hora pasada o actual válida.</div>
                             </div>
                             <div class="col-md-6">
                                 <label for="areaAfectada" class="form-label fw-semibold">
-                                    <i class="bi bi-geo-alt-fill me-1 text-danger"></i>Área o Laboratorio Afectado
+                                    <i class="bi bi-geo-alt-fill me-1 text-danger"></i>Área o Laboratorio Afectado <span class="text-danger">*</span>
                                 </label>
-                                <input type="text" id="areaAfectada" name="areaAfectada" th:field="*{areaAfectada}" class="form-control"
-                                       placeholder="Ej. Laboratorio L4 - Edificio A1">
+                                <select id="areaAfectada" th:field="*{areaAfectada}" class="form-select" th:errorclass="is-invalid" required>
+                                    <option value="">-- Seleccione área afectada --</option>
+                                    <option value="Laboratorio L1 - Edificio A1">Laboratorio L1 - Edificio A1</option>
+                                    <option value="Laboratorio L2 - Edificio A1">Laboratorio L2 - Edificio A1</option>
+                                    <option value="Laboratorio L3 - Edificio A1">Laboratorio L3 - Edificio A1</option>
+                                    <option value="Laboratorio L4 - Edificio A1">Laboratorio L4 - Edificio A1</option>
+                                    <option value="Laboratorio de Redes - Edificio A2">Laboratorio de Redes - Edificio A2</option>
+                                    <option value="Centro de Cómputo">Centro de Cómputo</option>
+                                    <option value="Biblioteca / Sala de Consulta">Biblioteca / Sala de Consulta</option>
+                                    <option value="Aulas Edificio A3">Aulas Edificio A3</option>
+                                    <option value="Oficinas Administrativas">Oficinas Administrativas</option>
+                                    <option value="Enlace General Campus">Enlace General Campus</option>
+                                </select>
+                                <div class="invalid-feedback" th:errors="*{areaAfectada}">Seleccione el área afectada.</div>
                             </div>
                         </div>
 
@@ -100,17 +121,35 @@
                         <div class="row g-3 mb-4">
                             <div class="col-md-6">
                                 <label for="servicioImpactado" class="form-label fw-semibold">
-                                    <i class="bi bi-hdd-stack-fill me-1 text-primary"></i>Servicio Impactado
+                                    <i class="bi bi-hdd-stack-fill me-1 text-primary"></i>Servicio Impactado <span class="text-danger">*</span>
                                 </label>
-                                <input type="text" id="servicioImpactado" name="servicioImpactado" th:field="*{servicioImpactado}" class="form-control"
-                                       placeholder="Ej. Conectividad a Internet, DNS institucional, Intranet...">
+                                <select id="servicioImpactado" th:field="*{servicioImpactado}" class="form-select" th:errorclass="is-invalid" required>
+                                    <option value="">-- Seleccione servicio impactado --</option>
+                                    <option value="Navegación web e intranet académica">Navegación web e intranet académica</option>
+                                    <option value="Resolución de nombres (DNS) / Asignación IP (DHCP)">Resolución de nombres (DNS) / Asignación IP (DHCP)</option>
+                                    <option value="Conectividad entre subredes / VLANs">Conectividad entre subredes / VLANs</option>
+                                    <option value="Acceso a servidores internos y bases de datos">Acceso a servidores internos y bases de datos</option>
+                                    <option value="Acceso a red inalámbrica institucional (Wi-Fi)">Acceso a red inalámbrica institucional (Wi-Fi)</option>
+                                    <option value="Telefonía IP / Videoconferencia">Telefonía IP / Videoconferencia</option>
+                                    <option value="Servicios de correo y plataformas educativas">Servicios de correo y plataformas educativas</option>
+                                </select>
+                                <div class="invalid-feedback" th:errors="*{servicioImpactado}">Seleccione el servicio impactado.</div>
                             </div>
                             <div class="col-md-6">
                                 <label for="medioTransmision" class="form-label fw-semibold">
                                     <i class="bi bi-ethernet me-1 text-success"></i>Medio de Transmisión
                                 </label>
-                                <input type="text" id="medioTransmision" name="medioTransmision" th:field="*{medioTransmision}" class="form-control"
-                                       placeholder="Ej. Cable Ethernet UTP Cat 6, Fibra Óptica, WiFi...">
+                                <select id="medioTransmision" th:field="*{medioTransmision}" class="form-select" th:errorclass="is-invalid">
+                                    <option value="">-- Seleccione medio de transmisión --</option>
+                                    <option value="Cableado Ethernet UTP Cat 5e">Cableado Ethernet UTP Cat 5e</option>
+                                    <option value="Cableado Ethernet UTP Cat 6">Cableado Ethernet UTP Cat 6</option>
+                                    <option value="Cableado Ethernet UTP Cat 6A">Cableado Ethernet UTP Cat 6A</option>
+                                    <option value="Fibra Óptica Monomodo">Fibra Óptica Monomodo</option>
+                                    <option value="Fibra Óptica Multimodo">Fibra Óptica Multimodo</option>
+                                    <option value="Red Inalámbrica Wi-Fi (2.4 GHz / 5 GHz)">Red Inalámbrica Wi-Fi (2.4 GHz / 5 GHz)</option>
+                                    <option value="Enlace VPN / Túnel Remoto">Enlace VPN / Túnel Remoto</option>
+                                </select>
+                                <div class="invalid-feedback" th:errors="*{medioTransmision}">Medio de transmisión inválido.</div>
                             </div>
                         </div>
 
@@ -128,6 +167,25 @@
     </div>
 </div>
 
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        // Bloquear fechas futuras en el selector de fecha y hora
+        const inputFecha = document.getElementById('desdeCuando');
+        if (inputFecha) {
+            const ahora = new Date();
+            ahora.setMinutes(ahora.getMinutes() - ahora.getTimezoneOffset());
+            inputFecha.max = ahora.toISOString().slice(0, 16);
+        }
+
+        // Asegurar GUID si el controlador web no lo inicializó en GET
+        const inputGuid = document.getElementById('guid');
+        if (inputGuid && !inputGuid.value) {
+            inputGuid.value = (window.crypto && crypto.randomUUID)
+                ? crypto.randomUUID()
+                : 'web-' + Date.now() + '-' + Math.random().toString(36).substring(2, 10);
+        }
+    });
+</script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 </body>
 </html>

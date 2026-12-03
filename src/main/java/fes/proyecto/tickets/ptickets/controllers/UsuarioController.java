@@ -2,6 +2,7 @@ package fes.proyecto.tickets.ptickets.controllers;
 
 import java.util.List;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -12,14 +13,17 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import fes.proyecto.tickets.ptickets.businessLayer.UsuarioBusinessLayer;
 import fes.proyecto.tickets.ptickets.businessLayer.UsuarioBusinessLayer.ResultadoRegistro;
+import fes.proyecto.tickets.ptickets.businessLayer.VerificacionCorreoBusinessLayer;
 import fes.proyecto.tickets.ptickets.dtos.ErrorDto;
 import fes.proyecto.tickets.ptickets.dtos.IdDto;
 import fes.proyecto.tickets.ptickets.dtos.UsuarioDto;
 import fes.proyecto.tickets.ptickets.dtos.UsuarioDtoIn;
+import fes.proyecto.tickets.ptickets.dtos.VerificarCorreoDtoIn;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -31,13 +35,23 @@ import jakarta.validation.Valid;
 
 @RestController
 @RequestMapping("/api/v1")
-@Tag(name = "Usuarios", description = "Operaciones CRUD de usuarios")
+@Tag(name = "Usuarios", description = "Operaciones CRUD de usuarios y verificación de correo")
 public class UsuarioController {
 
     private final UsuarioBusinessLayer usuarioBusinessLayer;
+    private final VerificacionCorreoBusinessLayer verificacionCorreoBusinessLayer;
 
-    public UsuarioController(UsuarioBusinessLayer businessLayer) {
+    @Autowired
+    public UsuarioController(
+            UsuarioBusinessLayer businessLayer,
+            VerificacionCorreoBusinessLayer verificacionCorreoBusinessLayer) {
         this.usuarioBusinessLayer = businessLayer;
+        this.verificacionCorreoBusinessLayer = verificacionCorreoBusinessLayer;
+    }
+
+    // Constructor de compatibilidad para pruebas unitarias existentes
+    public UsuarioController(UsuarioBusinessLayer businessLayer) {
+        this(businessLayer, null);
     }
 
     @Operation(summary = "Listar usuarios", description = "Devuelve todos los usuarios activos.")
@@ -78,6 +92,42 @@ public class UsuarioController {
         ResultadoRegistro resultado = usuarioBusinessLayer.agregar(dtoIn);
         HttpStatus status = resultado.registroPrevio() ? HttpStatus.ALREADY_REPORTED : HttpStatus.CREATED;
         return ResponseEntity.status(status).body(resultado.idDto());
+    }
+
+    @Operation(summary = "Verificar correo electrónico (Apartado 6.3)",
+        description = "Valida el código de 6 dígitos enviado al correo del usuario. Bloquea temporalmente tras 5 intentos fallidos.")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Correo verificado exitosamente",
+            content = @Content(schema = @Schema(implementation = IdDto.class))),
+        @ApiResponse(responseCode = "400", description = "Formato de correo o código inválido",
+            content = @Content(schema = @Schema(implementation = ErrorDto.class))),
+        @ApiResponse(responseCode = "404", description = "Usuario no encontrado",
+            content = @Content(schema = @Schema(implementation = ErrorDto.class))),
+        @ApiResponse(responseCode = "409", description = "Código incorrecto, expirado o límite de intentos excedido",
+            content = @Content(schema = @Schema(implementation = ErrorDto.class)))
+    })
+    @PostMapping("/usuarios/verificar-correo")
+    public ResponseEntity<IdDto> verificarCorreo(@Valid @RequestBody VerificarCorreoDtoIn dtoIn) {
+        return ResponseEntity.ok(verificacionCorreoBusinessLayer.verificarCodigo(dtoIn.getEmail(), dtoIn.getCodigo()));
+    }
+
+    @Operation(summary = "Reenviar código de verificación (Apartado 6.4)",
+        description = "Genera y envía un nuevo código de 6 dígitos respetando el tiempo mínimo de espera entre envíos.")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Código reenviado exitosamente",
+            content = @Content(schema = @Schema(implementation = IdDto.class))),
+        @ApiResponse(responseCode = "400", description = "Correo inválido",
+            content = @Content(schema = @Schema(implementation = ErrorDto.class))),
+        @ApiResponse(responseCode = "404", description = "Usuario no encontrado",
+            content = @Content(schema = @Schema(implementation = ErrorDto.class))),
+        @ApiResponse(responseCode = "409", description = "Tiempo de espera no cumplido o correo ya verificado",
+            content = @Content(schema = @Schema(implementation = ErrorDto.class)))
+    })
+    @PostMapping("/usuarios/reenviar-codigo")
+    public ResponseEntity<IdDto> reenviarCodigo(
+            @Parameter(description = "Correo registrado del usuario", example = "cliente@aragon.unam.mx")
+            @RequestParam("email") String email) {
+        return ResponseEntity.ok(verificacionCorreoBusinessLayer.reenviarCodigo(email));
     }
 
     @Operation(summary = "Actualizar usuario", description = "Actualiza nombre, email y contraseña del usuario.")

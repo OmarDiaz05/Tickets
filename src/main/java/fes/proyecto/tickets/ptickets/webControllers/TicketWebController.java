@@ -1,11 +1,13 @@
 package fes.proyecto.tickets.ptickets.webControllers;
 
 import java.util.List;
+import java.util.UUID;
 
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
+import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -26,6 +28,7 @@ import fes.proyecto.tickets.ptickets.exceptions.ReglaNegocioException;
 import fes.proyecto.tickets.ptickets.exceptions.SolicitudInvalidaException;
 import fes.proyecto.tickets.ptickets.repositories.ICategoriaFallaRepository;
 import fes.proyecto.tickets.ptickets.repositories.IPrioridadRepository;
+import jakarta.validation.Valid;
 
 /**
  * Controlador web Thymeleaf para las pantallas del Apartado 5.10 y 5.11:
@@ -63,6 +66,11 @@ public class TicketWebController {
         }
     }
 
+    private void cargarCatalogos(Model model) {
+        model.addAttribute("categorias", categoriaFallaRepository.findAll());
+        model.addAttribute("prioridades", prioridadRepository.findAll());
+    }
+
     @GetMapping
     public String index() {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
@@ -74,24 +82,43 @@ public class TicketWebController {
 
     @GetMapping("/crear")
     public String vistaCrear(Model model) {
-        model.addAttribute("ticketDtoIn", new TicketDtoIn());
-        model.addAttribute("categorias", categoriaFallaRepository.findAll());
-        model.addAttribute("prioridades", prioridadRepository.findAll());
+        TicketDtoIn dto = new TicketDtoIn();
+        dto.setGuid(UUID.randomUUID().toString());
+        model.addAttribute("ticketDtoIn", dto);
+        cargarCatalogos(model);
         return "tickets/crear";
     }
 
     @PostMapping("/crear")
     public String guardarTicket(
-            @ModelAttribute("ticketDtoIn") TicketDtoIn ticketDtoIn,
+            @Valid @ModelAttribute("ticketDtoIn") TicketDtoIn ticketDtoIn,
+            BindingResult bindingResult,
+            Model model,
             RedirectAttributes redirectAttributes) {
+
+        if (ticketDtoIn.getGuid() == null || ticketDtoIn.getGuid().isBlank()) {
+            ticketDtoIn.setGuid(UUID.randomUUID().toString());
+        }
+
+        if (bindingResult.hasErrors()) {
+            cargarCatalogos(model);
+            model.addAttribute("error", "Por favor corrige los campos marcados en rojo antes de enviar el ticket.");
+            return "tickets/crear";
+        }
+
         try {
             TicketDto creado = ticketBusinessLayer.crear(ticketDtoIn);
             redirectAttributes.addFlashAttribute("mensaje",
                     "Ticket creado exitosamente con folio " + creado.getFolio() + ".");
             return "redirect:/tickets/" + creado.getId();
+        } catch (AccesoDenegadoException | ReglaNegocioException | SolicitudInvalidaException ex) {
+            cargarCatalogos(model);
+            model.addAttribute("error", ex.getMessage());
+            return "tickets/crear";
         } catch (Exception ex) {
-            redirectAttributes.addFlashAttribute("error", ex.getMessage());
-            return "redirect:/tickets/crear";
+            cargarCatalogos(model);
+            model.addAttribute("error", "No se pudo registrar el ticket: " + ex.getMessage());
+            return "tickets/crear";
         }
     }
 
@@ -106,8 +133,7 @@ public class TicketWebController {
     public String vistaAdmin(Model model) {
         List<TicketDto> tickets = ticketBusinessLayer.obtenerTodos();
         model.addAttribute("tickets", tickets);
-        model.addAttribute("categorias", categoriaFallaRepository.findAll());
-        model.addAttribute("prioridades", prioridadRepository.findAll());
+        cargarCatalogos(model);
         return "tickets/admin";
     }
 

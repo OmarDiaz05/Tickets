@@ -186,6 +186,11 @@ public class TicketBusinessLayer {
 
         Usuario cliente = usuarioRepository.findById(idUsuarioSesion)
                 .orElseThrow(() -> new NoAutenticadoException("La sesión no corresponde a un usuario registrado"));
+                
+            if ("CLIENTE".equalsIgnoreCase(cliente.getRol()) && !cliente.isVerificado()) {
+            throw new AccesoDenegadoException(
+                    "Debes verificar tu correo electrónico antes de levantar un ticket.");
+        }
 
         LocalDateTime ahora = LocalDateTime.now();
         int anio = ahora.getYear();

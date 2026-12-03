@@ -49,7 +49,7 @@ public class TicketController {
     }
 
     @Operation(summary = "Crear ticket",
-        description = "Solo para usuarios con rol CLIENTE y sesión iniciada. El cliente se toma de la sesión; "
+        description = "Solo para usuarios con rol CLIENTE, sesión iniciada y correo verificado. El cliente se toma de la sesión; "
             + "el folio, el estado inicial (Abierto), la fecha de registro y el administrador asignado "
             + "(uno activo elegido al azar, si existe) los pone el sistema. "
             + "Si el mismo cliente repite el guid, responde 208 con el ticket existente.")
@@ -62,7 +62,7 @@ public class TicketController {
             content = @Content(schema = @Schema(implementation = ErrorDto.class))),
         @ApiResponse(responseCode = "401", description = "Sin sesión iniciada",
             content = @Content(schema = @Schema(implementation = ErrorDto.class))),
-        @ApiResponse(responseCode = "403", description = "El usuario no tiene rol CLIENTE, o falta el token CSRF",
+        @ApiResponse(responseCode = "403", description = "El usuario no tiene rol CLIENTE, su correo no está verificado o falta el token CSRF",
             content = @Content(schema = @Schema(implementation = ErrorDto.class))),
         @ApiResponse(responseCode = "409", description = "El guid ya fue usado en un ticket de otro cliente",
             content = @Content(schema = @Schema(implementation = ErrorDto.class)))
