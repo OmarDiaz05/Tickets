@@ -38,3 +38,6 @@ out/
 
 ### Secretos ###
 .env
+
+# Almacenamiento de adjuntos 
+uploads/

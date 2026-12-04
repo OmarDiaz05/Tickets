@@ -1,9 +1,11 @@
 package fes.proyecto.tickets.ptickets.controllers;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
@@ -13,9 +15,11 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 
 import fes.proyecto.tickets.ptickets.businessLayer.UsuarioBusinessLayer;
-import fes.proyecto.tickets.ptickets.dtos.UsuarioDto;
+import fes.proyecto.tickets.ptickets.businessLayer.VerificacionCorreoBusinessLayer;
+import fes.proyecto.tickets.ptickets.dtos.IdDto;
 import fes.proyecto.tickets.ptickets.dtos.UsuarioDtoIn;
 import fes.proyecto.tickets.ptickets.exceptions.AccesoDenegadoException;
+import fes.proyecto.tickets.ptickets.exceptions.RecursoNoEncontradoException;
 import fes.proyecto.tickets.ptickets.exceptions.ReglaNegocioException;
 import fes.proyecto.tickets.ptickets.exceptions.SolicitudInvalidaException;
 import fes.proyecto.tickets.ptickets.security.UsuarioAutenticado;
@@ -25,9 +29,19 @@ import jakarta.validation.Valid;
 public class AuthWebController {
 
     private final UsuarioBusinessLayer usuarioBusinessLayer;
+    private final VerificacionCorreoBusinessLayer verificacionCorreoBusinessLayer;
 
-    public AuthWebController(UsuarioBusinessLayer usuarioBusinessLayer) {
+    @Autowired
+    public AuthWebController(
+            UsuarioBusinessLayer usuarioBusinessLayer,
+            VerificacionCorreoBusinessLayer verificacionCorreoBusinessLayer) {
         this.usuarioBusinessLayer = usuarioBusinessLayer;
+        this.verificacionCorreoBusinessLayer = verificacionCorreoBusinessLayer;
+    }
+
+    // Constructor de compatibilidad para pruebas unitarias existentes
+    public AuthWebController(UsuarioBusinessLayer usuarioBusinessLayer) {
+        this(usuarioBusinessLayer, null);
     }
 
     @GetMapping("/")
@@ -35,7 +49,7 @@ public class AuthWebController {
         if (auth != null && auth.isAuthenticated() && auth.getPrincipal() instanceof UsuarioAutenticado) {
             boolean esAdmin = auth.getAuthorities().stream()
                     .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
-            return esAdmin ? "redirect:/admin/panel" : "redirect:/cliente/tickets";
+            return esAdmin ? "redirect:/tickets/admin" : "redirect:/tickets/mis-tickets";
         }
         return "redirect:/login";
     }
@@ -52,13 +66,15 @@ public class AuthWebController {
         if (logout != null) {
             model.addAttribute("mensajeInfo", "Has cerrado sesión correctamente.");
         }
-        if (registrado != null) {
+        if ("verificado".equals(registrado)) {
+            model.addAttribute("mensajeExito", "Correo verificado correctamente. Ya puedes iniciar sesión.");
+        } else if (registrado != null) {
             model.addAttribute("mensajeExito", "Cuenta creada correctamente. Ya puedes iniciar sesión.");
         }
         return "login";
     }
 
-    //registro de Cliente (Puntos 4.4 y 4.9)
+    // Registro de Cliente (Puntos 4.4, 4.9 y 6.6)
 
     @GetMapping("/registro/cliente")
     public String mostrarRegistroCliente(Model model) {
@@ -85,14 +101,53 @@ public class AuthWebController {
 
         try {
             usuarioBusinessLayer.agregar(dtoIn);
-            return "redirect:/login?registrado=cliente";
+            return "redirect:/verificar-correo?email=" + URLEncoder.encode(
+                    dtoIn.getEmail().trim().toLowerCase(), StandardCharsets.UTF_8);
         } catch (ReglaNegocioException | SolicitudInvalidaException ex) {
             model.addAttribute("mensajeError", ex.getMessage());
             return "registro-cliente";
         }
     }
 
-    // registro de Administrador (Puntos 4.5 y 4.9)
+    // Verificación de correo electrónico (Apartado 6.6)
+
+    @GetMapping("/verificar-correo")
+    public String mostrarVerificarCorreo(
+            @RequestParam(value = "email", required = false, defaultValue = "") String email,
+            Model model) {
+        model.addAttribute("email", email);
+        return "verificar-correo";
+    }
+
+    @PostMapping("/verificar-correo")
+    public String procesarVerificarCorreo(
+            @RequestParam("email") String email,
+            @RequestParam("codigo") String codigo,
+            Model model) {
+        try {
+            verificacionCorreoBusinessLayer.verificarCodigo(email, codigo);
+            return "redirect:/login?registrado=verificado";
+        } catch (ReglaNegocioException | SolicitudInvalidaException | RecursoNoEncontradoException ex) {
+            model.addAttribute("email", email);
+            model.addAttribute("mensajeError", ex.getMessage());
+            return "verificar-correo";
+        }
+    }
+
+    @PostMapping("/verificar-correo/reenviar")
+    public String procesarReenviarCodigo(@RequestParam("email") String email, Model model) {
+        try {
+            IdDto res = verificacionCorreoBusinessLayer.reenviarCodigo(email);
+            model.addAttribute("email", email);
+            model.addAttribute("mensajeExito", res.getMensaje());
+        } catch (ReglaNegocioException | SolicitudInvalidaException | RecursoNoEncontradoException ex) {
+            model.addAttribute("email", email);
+            model.addAttribute("mensajeError", ex.getMessage());
+        }
+        return "verificar-correo";
+    }
+
+    // Registro de Administrador (Puntos 4.5 y 4.9)
 
     @GetMapping("/registro/admin")
     public String mostrarRegistroAdmin(Model model) {
@@ -126,21 +181,15 @@ public class AuthWebController {
         }
     }
 
-    //vistas destino tras iniciar sesión según rol (Punto 4.10)
+    // Redirección hacia las vistas de tickets por rol (Punto 4.10 + Fase 5)
 
     @GetMapping("/cliente/tickets")
-    public String vistaTicketsCliente(@AuthenticationPrincipal UsuarioAutenticado usuario, Model model) {
-        UsuarioDto dto = usuarioBusinessLayer.obtenerPorId(usuario.getId());
-        model.addAttribute("nombreUsuario", dto.getNombre());
-        model.addAttribute("rolUsuario", "Cliente");
-        return "cliente/tickets";
+    public String vistaTicketsCliente() {
+        return "redirect:/tickets/mis-tickets";
     }
 
     @GetMapping("/admin/panel")
-    public String vistaPanelAdmin(@AuthenticationPrincipal UsuarioAutenticado usuario, Model model) {
-        UsuarioDto dto = usuarioBusinessLayer.obtenerPorId(usuario.getId());
-        model.addAttribute("nombreUsuario", dto.getNombre());
-        model.addAttribute("rolUsuario", "Administrador");
-        return "admin/panel";
+    public String vistaPanelAdmin() {
+        return "redirect:/tickets/admin";
     }
 }

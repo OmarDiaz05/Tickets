@@ -1,5 +1,6 @@
 package fes.proyecto.tickets.ptickets.repositories;
 
+import java.time.LocalDateTime;
 import java.time.Year;
 import java.util.List;
 import java.util.Optional;
@@ -20,8 +21,13 @@ import fes.proyecto.tickets.ptickets.helpers.FolioGenerator;
 public interface ITicketRepository extends JpaRepository<Ticket, Integer>, JpaSpecificationExecutor<Ticket> {
 
     Optional<Ticket> findByGuid(String guid);
-
+    Optional<Ticket> findByFolio(String folio);
     boolean existsByFolio(String folio);
+    boolean existsByGuid(String guid);
+    List<Ticket> findByActivoTrueOrderByFechaRegistroDesc();
+    List<Ticket> findByUsuarioIdAndActivoTrueOrderByFechaRegistroDesc(int usuarioId);
+    List<Ticket> findByAdministradorAsignadoIdAndActivoTrueOrderByFechaRegistroDesc(int administradorId);
+    long countByFechaRegistroBetween(LocalDateTime inicio, LocalDateTime fin);
 
     /**
      * Folios que empiezan con el prefijo dado, del consecutivo mayor al menor.

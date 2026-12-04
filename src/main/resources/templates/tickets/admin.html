@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Panel de Administración de Tickets - Redes</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+
+<div th:replace="~{fragments/navbar :: navbar}"></div>
+
+<div class="container-fluid px-4 py-4">
+
+    <!-- Encabezado y tarjetas de métricas -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+        <div>
+            <h2 class="fw-bold text-dark m-0">
+                <i class="bi bi-speedometer2 text-primary me-2"></i>Panel del Administrador de Redes
+            </h2>
+            <p class="text-muted m-0">Monitoreo, control y gestión de incidencias de conectividad e infraestructura</p>
+        </div>
+        <div class="d-flex gap-2">
+            <a th:href="@{/tickets/crear}" class="btn btn-outline-primary btn-sm">
+                <i class="bi bi-plus-circle me-1"></i> Reportar Ticket
+            </a>
+            <button onclick="limpiarFiltros()" class="btn btn-outline-secondary btn-sm">
+                <i class="bi bi-arrow-clockwise me-1"></i> Restablecer Filtros
+            </button>
+        </div>
+    </div>
+
+    <!-- Feedback alerts -->
+    <div th:if="${mensaje}" class="alert alert-success alert-dismissible fade show shadow-sm" role="alert">
+        <i class="bi bi-check-circle-fill me-2"></i>
+        <span th:text="${mensaje}">Operación completada exitosamente</span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+    <div th:if="${error}" class="alert alert-danger alert-dismissible fade show shadow-sm" role="alert">
+        <i class="bi bi-exclamation-triangle-fill me-2"></i>
+        <span th:text="${error}">Error en la operación</span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+
+    <!-- Tarjetas métricas -->
+    <div class="row g-3 mb-4">
+        <div class="col-sm-6 col-xl-3">
+            <div class="card border-0 shadow-sm rounded-3 bg-white p-3 border-start border-primary border-4">
+                <div class="d-flex align-items-center justify-content-between">
+                    <div>
+                        <span class="text-muted small text-uppercase fw-bold">Total Tickets</span>
+                        <h3 class="fw-bold m-0 text-dark" id="metricTotal" th:text="${#lists.size(tickets)}">0</h3>
+                    </div>
+                    <div class="bg-primary-subtle text-primary p-3 rounded-circle fs-4">
+                        <i class="bi bi-ticket-detailed-fill"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <div class="card border-0 shadow-sm rounded-3 bg-white p-3 border-start border-warning border-4">
+                <div class="d-flex align-items-center justify-content-between">
+                    <div>
+                        <span class="text-muted small text-uppercase fw-bold">En Proceso</span>
+                        <h3 class="fw-bold m-0 text-warning" id="metricEnProceso"
+                            th:text="${#lists.size(tickets.?[estadoNombre == 'En proceso'])}">0</h3>
+                    </div>
+                    <div class="bg-warning-subtle text-warning p-3 rounded-circle fs-4">
+                        <i class="bi bi-gear-wide-connected"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <div class="card border-0 shadow-sm rounded-3 bg-white p-3 border-start border-secondary border-4">
+                <div class="d-flex align-items-center justify-content-between">
+                    <div>
+                        <span class="text-muted small text-uppercase fw-bold">En Pausa</span>
+                        <h3 class="fw-bold m-0 text-secondary" id="metricEnPausa"
+                            th:text="${#lists.size(tickets.?[estadoNombre == 'En pausa'])}">0</h3>
+                    </div>
+                    <div class="bg-secondary-subtle text-secondary p-3 rounded-circle fs-4">
+                        <i class="bi bi-pause-circle-fill"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <div class="card border-0 shadow-sm rounded-3 bg-white p-3 border-start border-success border-4">
+                <div class="d-flex align-items-center justify-content-between">
+                    <div>
+                        <span class="text-muted small text-uppercase fw-bold">Resueltos / Cerrados</span>
+                        <h3 class="fw-bold m-0 text-success" id="metricResueltos"
+                            th:text="${#lists.size(tickets.?[estadoNombre == 'Resuelto' or estadoNombre == 'Cerrado'])}">0</h3>
+                    </div>
+                    <div class="bg-success-subtle text-success p-3 rounded-circle fs-4">
+                        <i class="bi bi-check-all"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Apartado 5.10 — Barra de Filtros Sin Recargar la Página -->
+    <div class="card shadow-sm border-0 mb-4 rounded-3">
+        <div class="card-body p-3">
+            <div class="row g-3 align-items-end">
+                <!-- Búsqueda textual -->
+                <div class="col-lg-4 col-md-6">
+                    <label for="filtroTexto" class="form-label small fw-bold text-muted text-uppercase mb-1">
+                        <i class="bi bi-search me-1"></i> Búsqueda en tiempo real
+                    </label>
+                    <input type="text" id="filtroTexto" class="form-control" placeholder="Buscar por folio, cliente, área o detalle..." oninput="aplicarFiltrosSinRecarga()">
+                </div>
+                <!-- Filtro por Estado -->
+                <div class="col-lg-2 col-md-6 col-sm-6">
+                    <label for="filtroEstado" class="form-label small fw-bold text-muted text-uppercase mb-1">Estado</label>
+                    <select id="filtroEstado" class="form-select" onchange="aplicarFiltrosSinRecarga()">
+                        <option value="">-- Todos los estados --</option>
+                        <option value="Abierto">Abierto</option>
+                        <option value="Registrado">Registrado</option>
+                        <option value="En proceso">En proceso</option>
+                        <option value="En pausa">En pausa</option>
+                        <option value="Resuelto">Resuelto</option>
+                        <option value="Cerrado">Cerrado</option>
+                    </select>
+                </div>
+                <!-- Filtro por Prioridad -->
+                <div class="col-lg-2 col-md-6 col-sm-6">
+                    <label for="filtroPrioridad" class="form-label small fw-bold text-muted text-uppercase mb-1">Prioridad</label>
+                    <select id="filtroPrioridad" class="form-select" onchange="aplicarFiltrosSinRecarga()">
+                        <option value="">-- Todas --</option>
+                        <option value="Crítica">Crítica</option>
+                        <option value="Alta">Alta</option>
+                        <option value="Media">Media</option>
+                        <option value="Baja">Baja</option>
+                    </select>
+                </div>
+                <!-- Filtro por Categoría -->
+                <div class="col-lg-3 col-md-6">
+                    <label for="filtroCategoria" class="form-label small fw-bold text-muted text-uppercase mb-1">Categoría</label>
+                    <select id="filtroCategoria" class="form-select" onchange="aplicarFiltrosSinRecarga()">
+                        <option value="">-- Todas las categorías --</option>
+                        <option th:each="c : ${categorias}" th:value="${c.nombre}" th:text="${c.nombre}"></option>
+                    </select>
+                </div>
+                <!-- Conteo visible -->
+                <div class="col-lg-1 col-md-12 text-lg-end text-muted small pt-2">
+                    <span id="conteoFiltrados" class="fw-bold" th:text="${#lists.size(tickets)}">0</span> visibles
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tabla del Panel Administrador -->
+    <div class="card shadow-sm border-0 rounded-3">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0" id="tablaAdminTickets">
+                <thead class="table-dark">
+                    <tr>
+                        <th class="ps-3">Folio</th>
+                        <th>Cliente</th>
+                        <th>Categoría</th>
+                        <th>Prioridad</th>
+                        <th>Estado</th>
+                        <th>Admin Asignado</th>
+                        <th>Área / Impacto</th>
+                        <th>Fecha Registro</th>
+                        <th class="text-end pe-3">Acción</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:if="${tickets == null or #lists.isEmpty(tickets)}">
+                        <td colspan="9" class="text-center py-5 text-muted">
+                            <i class="bi bi-inbox fs-1 d-block mb-2 text-secondary"></i>
+                            No hay tickets registrados en el sistema.
+                        </td>
+                    </tr>
+                    <tr th:each="t : ${tickets}"
+                        class="fila-ticket"
+                        th:attr="data-folio=${t.folio}, data-estado=${t.estadoNombre}, data-prioridad=${t.prioridadNombre}, data-categoria=${t.categoriaNombre}">
+                        <td class="ps-3 fw-bold font-monospace text-primary">
+                            <a th:href="@{'/tickets/' + ${t.id}}" class="text-decoration-none" th:text="${t.folio}">TICK-2026-0001</a>
+                        </td>
+                        <td>
+                            <strong th:text="${t.usuarioNombre}">Cliente</strong>
+                            <small class="text-muted d-block" th:text="${t.usuarioEmail}">cliente@aragon.unam.mx</small>
+                        </td>
+                        <td>
+                            <span class="badge bg-light text-dark border" th:text="${t.categoriaNombre}">Conectividad</span>
+                        </td>
+                        <td>
+                            <span th:if="${t.prioridadNombre == 'Crítica'}" class="badge bg-danger">Crítica</span>
+                            <span th:if="${t.prioridadNombre == 'Alta'}" class="badge bg-warning text-dark">Alta</span>
+                            <span th:if="${t.prioridadNombre == 'Media'}" class="badge bg-info text-dark">Media</span>
+                            <span th:if="${t.prioridadNombre == 'Baja'}" class="badge bg-secondary">Baja</span>
+                            <span th:if="${t.prioridadNombre != 'Crítica' and t.prioridadNombre != 'Alta' and t.prioridadNombre != 'Media' and t.prioridadNombre != 'Baja'}"
+                                  class="badge bg-secondary" th:text="${t.prioridadNombre}">Media</span>
+                        </td>
+                        <td>
+                            <span th:if="${t.estadoNombre == 'Abierto'}" class="badge bg-primary">Abierto</span>
+                            <span th:if="${t.estadoNombre == 'Registrado'}" class="badge bg-info text-dark">Registrado</span>
+                            <span th:if="${t.estadoNombre == 'En proceso'}" class="badge bg-warning text-dark">En proceso</span>
+                            <span th:if="${t.estadoNombre == 'En pausa'}" class="badge bg-secondary">En pausa</span>
+                            <span th:if="${t.estadoNombre == 'Resuelto'}" class="badge bg-success">Resuelto</span>
+                            <span th:if="${t.estadoNombre == 'Cerrado'}" class="badge bg-dark">Cerrado</span>
+                        </td>
+                        <td>
+                            <span class="small fw-semibold text-dark" th:text="${t.administradorAsignadoNombre != null ? t.administradorAsignadoNombre : 'No asignado'}">
+                                Ing. Carlos Ruiz
+                            </span>
+                        </td>
+                        <td>
+                            <span class="small d-block text-truncate" style="max-width: 180px;" th:text="${t.areaAfectada != null ? t.areaAfectada : '-'}">Laboratorio L4</span>
+                        </td>
+                        <td class="small text-muted font-monospace" th:text="${#temporals.format(t.fechaRegistro, 'dd/MM/yyyy HH:mm')}">
+                            29/11/2026 10:00
+                        </td>
+                        <td class="text-end pe-3">
+                            <a th:href="@{'/tickets/' + ${t.id}}" class="btn btn-sm btn-primary fw-semibold">
+                                <i class="bi bi-arrow-right-circle me-1"></i> Gestionar
+                            </a>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+
+<!-- Filtros sin recargar la página -->
+<script>
+function aplicarFiltrosSinRecarga() {
+    const texto = document.getElementById('filtroTexto').value.trim().toLowerCase();
+    const estado = document.getElementById('filtroEstado').value.trim().toLowerCase();
+    const prioridad = document.getElementById('filtroPrioridad').value.trim().toLowerCase();
+    const categoria = document.getElementById('filtroCategoria').value.trim().toLowerCase();
+
+    const filas = document.querySelectorAll('.fila-ticket');
+    let visibles = 0;
+
+    filas.forEach(fila => {
+        const filaFolio = (fila.getAttribute('data-folio') || '').toLowerCase();
+        const filaEstado = (fila.getAttribute('data-estado') || '').toLowerCase();
+        const filaPrioridad = (fila.getAttribute('data-prioridad') || '').toLowerCase();
+        const filaCategoria = (fila.getAttribute('data-categoria') || '').toLowerCase();
+        const contenidoFila = fila.textContent.toLowerCase();
+
+        const coincideTexto = !texto || contenidoFila.includes(texto);
+        const coincideEstado = !estado || filaEstado === estado;
+        const coincidePrioridad = !prioridad || filaPrioridad === prioridad;
+        const coincideCategoria = !categoria || filaCategoria === categoria;
+
+        if (coincideTexto && coincideEstado && coincidePrioridad && coincideCategoria) {
+            fila.style.display = '';
+            visibles++;
+        } else {
+            fila.style.display = 'none';
+        }
+    });
+
+    document.getElementById('conteoFiltrados').innerText = visibles;
+}
+
+function limpiarFiltros() {
+    document.getElementById('filtroTexto').value = '';
+    document.getElementById('filtroEstado').value = '';
+    document.getElementById('filtroPrioridad').value = '';
+    document.getElementById('filtroCategoria').value = '';
+    aplicarFiltrosSinRecarga();
+}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
