@@ -18,6 +18,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import fes.proyecto.tickets.ptickets.businessLayer.TicketBusinessLayer;
 import fes.proyecto.tickets.ptickets.dtos.AceptarSolucionDtoIn;
+import fes.proyecto.tickets.ptickets.dtos.AdjuntoTicketDto;
 import fes.proyecto.tickets.ptickets.dtos.CambioEstadoDtoIn;
 import fes.proyecto.tickets.ptickets.dtos.HistorialEstadoDto;
 import fes.proyecto.tickets.ptickets.dtos.RechazarSolucionDtoIn;
@@ -28,6 +29,7 @@ import fes.proyecto.tickets.ptickets.exceptions.ReglaNegocioException;
 import fes.proyecto.tickets.ptickets.exceptions.SolicitudInvalidaException;
 import fes.proyecto.tickets.ptickets.repositories.ICategoriaFallaRepository;
 import fes.proyecto.tickets.ptickets.repositories.IPrioridadRepository;
+import fes.proyecto.tickets.ptickets.businessLayer.AdjuntoBusinessLayer;
 import jakarta.validation.Valid;
 
 /**
@@ -45,14 +47,17 @@ public class TicketWebController {
     private final TicketBusinessLayer ticketBusinessLayer;
     private final ICategoriaFallaRepository categoriaFallaRepository;
     private final IPrioridadRepository prioridadRepository;
+    private final AdjuntoBusinessLayer adjuntoBusinessLayer;
 
     public TicketWebController(
             TicketBusinessLayer ticketBusinessLayer,
             ICategoriaFallaRepository categoriaFallaRepository,
-            IPrioridadRepository prioridadRepository) {
+            IPrioridadRepository prioridadRepository,
+            AdjuntoBusinessLayer adjuntoBusinessLayer) {
         this.ticketBusinessLayer = ticketBusinessLayer;
         this.categoriaFallaRepository = categoriaFallaRepository;
         this.prioridadRepository = prioridadRepository;
+        this.adjuntoBusinessLayer = adjuntoBusinessLayer;
     }
 
     @ModelAttribute
@@ -121,15 +126,30 @@ public class TicketWebController {
             return "tickets/crear";
         }
     }
-
-    @GetMapping("/mis-tickets")
-    public String vistaMisTickets(Model model) {
-        List<TicketDto> tickets = ticketBusinessLayer.obtenerMisTickets();
-        model.addAttribute("tickets", tickets);
-        return "tickets/mis-tickets";
+    // Endpoint para subir adjuntos de tickets 
+        @PostMapping("/{id}/adjuntos")
+    public String subirAdjuntoWeb(
+            @PathVariable("id") int id,
+            @RequestParam("archivo") org.springframework.web.multipart.MultipartFile archivo, // Se utiliza MultipartFile para recibir el archivo desde el formulario web
+            RedirectAttributes redirectAttributes) { // Se utiliza RedirectAttributes para enviar mensajes de éxito o error a la vista
+        try {
+            AdjuntoTicketDto subido = adjuntoBusinessLayer.subirAdjunto(id, archivo); 
+            redirectAttributes.addFlashAttribute("mensaje", "Archivo '" + subido.getNombre() + "' adjuntado correctamente.");
+        } catch (ReglaNegocioException | SolicitudInvalidaException | AccesoDenegadoException ex) {
+            redirectAttributes.addFlashAttribute("error", ex.getMessage());
+        } catch (Exception ex) {
+            redirectAttributes.addFlashAttribute("error", "No se pudo subir el archivo: " + ex.getMessage());
+        }
+        return "redirect:/tickets/" + id;
     }
+        @GetMapping("/mis-tickets") // Endpoint para ver los tickets del usuario autenticado
+        public String vistaMisTickets(Model model) {
+            List<TicketDto> tickets = ticketBusinessLayer.obtenerMisTickets();
+            model.addAttribute("tickets", tickets);
+            return "tickets/mis-tickets";
+        }
 
-    @GetMapping("/admin")
+    @GetMapping("/admin") // Endpoint para ver todos los tickets (solo para administradores)
     public String vistaAdmin(Model model) {
         List<TicketDto> tickets = ticketBusinessLayer.obtenerTodos();
         model.addAttribute("tickets", tickets);
@@ -137,13 +157,14 @@ public class TicketWebController {
         return "tickets/admin";
     }
 
-    @GetMapping("/{id}")
+    @GetMapping("/{id}") // Endpoint para ver el detalle de un ticket específico
     public String vistaDetalle(@PathVariable("id") int id, Model model, RedirectAttributes redirectAttributes) {
         try {
             TicketDto ticket = ticketBusinessLayer.obtenerPorId(id);
             List<HistorialEstadoDto> historial = ticketBusinessLayer.obtenerHistorialPorTicketId(id);
             model.addAttribute("ticket", ticket);
             model.addAttribute("historial", historial);
+            model.addAttribute("adjuntos", adjuntoBusinessLayer != null ? adjuntoBusinessLayer.listarPorTicket(id) : List.of());
             return "tickets/detalle";
         } catch (AccesoDenegadoException ex) {
             redirectAttributes.addFlashAttribute("error", ex.getMessage());
@@ -154,7 +175,7 @@ public class TicketWebController {
         }
     }
 
-    @PostMapping("/{id}/cambiar-estado")
+    @PostMapping("/{id}/cambiar-estado") // Endpoint para cambiar el estado de un ticket (solo para administradores)
     public String cambiarEstado(
             @PathVariable("id") int id,
             @RequestParam("nuevoEstado") String nuevoEstado,
@@ -191,7 +212,7 @@ public class TicketWebController {
         return "redirect:/tickets/" + id;
     }
 
-    @PostMapping("/{id}/aceptar-solucion")
+    @PostMapping("/{id}/aceptar-solucion") // Endpoint para aceptar la solución de un ticket (solo para clientes)
     public String aceptarSolucion(
             @PathVariable("id") int id,
             @RequestParam("leccionesAprendidas") String leccionesAprendidas,

@@ -114,11 +114,11 @@
         </div>
     </div>
 
-    <!-- Apartado 5.10 — Componente Visual: Progreso de Estados (Stepper) -->
+    <!--Componente Visual: Progreso de Estados (Stepper) -->
     <div class="card shadow-sm border-0 mb-4 rounded-3">
         <div class="card-body py-4 px-3 px-md-5">
             <h6 class="text-uppercase text-muted fw-bold mb-4 small">
-                <i class="bi bi-diagram-3-fill me-1 text-primary"></i> Ciclo de Vida del Ticket (Apartado 5.10)
+                <i class="bi bi-diagram-3-fill me-1 text-primary"></i> Ciclo de Vida del Ticket
             </h6>
             <div class="stepper-wrapper">
                 <!-- 1. Abierto -->
@@ -186,7 +186,7 @@
                         </div>
                         <div class="col-sm-6">
                             <span class="text-muted small text-uppercase fw-bold d-block">Administrador Asignado</span>
-                            <span class="fw-semibold text-primary" th:text="${ticket.administradorAsignadoNombre != null ? ticket.administradorAsignadoNombre : 'Pendiente de asignación'}">Ing. Carlos Ruiz</span>
+                            <span class="fw-semibold text-primary" th:text="${ticket.administradorAsignadoNombre != null ? ticket.administradorAsignadoNombre : 'Pendiente de asignación'}">Carlos Ruiz</span>
                         </div>
                         <div class="col-sm-6">
                             <span class="text-muted small text-uppercase fw-bold d-block">Área Afectada</span>
@@ -216,11 +216,11 @@
                 </div>
             </div>
 
-            <!-- Diagnóstico y Cierre (Apartado 5.7 y 5.8) -->
+            <!-- Diagnóstico y Cierre -->
             <div th:if="${ticket.estadoNombre == 'Resuelto' or ticket.estadoNombre == 'Cerrado'}" class="card shadow-sm border-0 mb-4 rounded-3 border-start border-success border-4">
                 <div class="card-header bg-white py-3 border-bottom">
                     <h5 class="fw-bold m-0 text-success">
-                        <i class="bi bi-shield-check me-2"></i>Diagnóstico y Resolución Técnica (Apartado 5.7)
+                        <i class="bi bi-shield-check me-2"></i>Diagnóstico y Resolución Técnica
                     </h5>
                 </div>
                 <div class="card-body p-4">
@@ -241,7 +241,7 @@
                         <p class="bg-light p-2 rounded border small text-muted m-0" th:text="${ticket.leccionesAprendidas}"></p>
                     </div>
 
-                    <!-- Métricas de Tiempo (Apartado 5.8) -->
+                    <!-- Métricas de Tiempo-->
                     <div class="row g-2 mt-2 pt-2 border-top">
                         <div class="col-sm-6">
                             <div class="card bg-light border-0 p-2 text-center">
@@ -258,12 +258,70 @@
                     </div>
                 </div>
             </div>
+                        <!-- Evidencias y Archivos Adjuntos (Puntos 6.7, 6.8 y 6.15) -->
+            <div class="card shadow-sm border-0 mb-4 rounded-3">
+                <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
+                    <h5 class="fw-bold m-0 text-dark">
+                        <i class="bi bi-paperclip text-primary me-2"></i>Evidencias y Archivos Adjuntos
+                    </h5>
+                    <span class="badge bg-secondary" th:text="${adjuntos != null ? #lists.size(adjuntos) + ' archivos' : '0 archivos'}">0 archivos</span>
+                </div>
+                <div class="card-body p-4">
+                    <form th:if="${ticket.estadoNombre != 'Cerrado'}"
+                        th:action="@{'/tickets/' + ${ticket.id} + '/adjuntos'}"
+                        method="post"
+                        enctype="multipart/form-data"
+                        class="row g-2 align-items-center mb-4">
+                        <div class="col-sm-8">
+                            <input type="file" name="archivo" class="form-control form-control-sm"
+                                accept=".jpg,.jpeg,.png,.gif,.webp,.pdf,.txt,.cfg,.conf,.log" required>
+                            <div class="form-text">Máximo 5 MB. Formatos: JPG, PNG, WEBP, GIF, PDF o texto de configuración (.txt, .cfg, .log).</div>
+                        </div>
+                        <div class="col-sm-4 d-grid">
+                            <button type="submit" class="btn btn-outline-primary btn-sm fw-semibold">
+                                <i class="bi bi-cloud-arrow-up-fill me-1"></i> Subir Evidencia
+                            </button>
+                        </div>
+                    </form>
+
+                    <div th:if="${adjuntos == null or #lists.isEmpty(adjuntos)}" class="text-muted small text-center py-2">
+                        Aún no se han adjuntado capturas, documentos PDF ni archivos de configuración a este ticket.
+                    </div>
+
+                    <div th:if="${adjuntos != null and !#lists.isEmpty(adjuntos)}" class="row g-3">
+                        <div class="col-md-6" th:each="adj : ${adjuntos}">
+                            <div class="border rounded p-2 bg-light d-flex align-items-center gap-3">
+                                <div th:if="${adj.esImagen}">
+                                    <img th:src="@{${adj.urlVistaPrevia}}" alt="Vista previa"
+                                        class="rounded border" style="width: 56px; height: 56px; object-fit: cover;">
+                                </div>
+                                <div th:if="${!adj.esImagen}" class="d-flex align-items-center justify-content-center bg-white border rounded"
+                                    style="width: 56px; height: 56px;">
+                                    <i class="bi bi-file-earmark-pdf-fill text-danger fs-3" th:if="${adj.tipo == 'application/pdf'}"></i>
+                                    <i class="bi bi-file-earmark-text-fill text-secondary fs-3" th:if="${adj.tipo != 'application/pdf'}"></i>
+                                </div>
+                                <div class="flex-grow-1 overflow-hidden">
+                                    <div class="fw-semibold small text-truncate" th:text="${adj.nombre}" th:title="${adj.nombre}">captura.png</div>
+                                    <div class="text-muted" style="font-size: 0.75rem;">
+                                        <span th:text="${adj.tamanoFormateado}">120 KB</span> •
+                                        <span th:text="${adj.subidoPor}">Usuario</span>
+                                    </div>
+                                    <div class="mt-1 d-flex gap-2">
+                                        <a th:href="@{${adj.urlVistaPrevia}}" target="_blank" class="btn btn-link btn-sm p-0 text-decoration-none">Ver</a>
+                                        <a th:href="@{${adj.urlDescarga}}" class="btn btn-link btn-sm p-0 text-decoration-none">Descargar</a>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
 
             <!-- Historial Cronológico de Estados (Apartado 5.6) -->
             <div class="card shadow-sm border-0 rounded-3">
                 <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
                     <h5 class="fw-bold m-0 text-dark">
-                        <i class="bi bi-clock-history text-secondary me-2"></i>Historial de Estados (Apartado 5.6)
+                        <i class="bi bi-clock-history text-secondary me-2"></i>Historial de Estados
                     </h5>
                     <span class="badge bg-secondary" th:text="${#lists.size(historial) + ' registros'}">3 registros</span>
                 </div>
@@ -300,6 +358,40 @@
             </div>
 
         </div>
+            <!-- Hilo de Comentarios sin recargar página (Puntos 6.9, 6.10 y 6.15) -->
+    <div class="card shadow-sm border-0 mt-4 rounded-3">
+        <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
+            <h5 class="fw-bold m-0 text-dark">
+                <i class="bi bi-chat-dots-fill text-primary me-2"></i>Hilo de Seguimiento 
+            </h5>
+            <button type="button" class="btn btn-outline-secondary btn-sm" onclick="cargarComentarios()">
+                <i class="bi bi-arrow-clockwise me-1"></i> Actualizar
+            </button>
+        </div>
+        <div class="card-body p-4">
+            <div id="contenedorComentarios" class="d-flex flex-column gap-3 mb-4" style="max-height: 380px; overflow-y: auto;">
+                <div class="text-muted small text-center py-3">Cargando conversación...</div>
+            </div>
+
+            <div id="alertaComentario" class="alert alert-danger small d-none"></div>
+
+            <form th:if="${ticket.estadoNombre != 'Cerrado'}" id="formComentarioChat" class="border-top pt-3">
+                <div class="mb-2">
+                    <textarea id="textoComentario" class="form-control" rows="2"
+                            placeholder="Escribe una actualización, resultado de ping/tracert o consulta..." required></textarea>
+                </div>
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <div class="flex-grow-1">
+                        <input type="file" id="archivoComentario" class="form-control form-control-sm"
+                            accept=".jpg,.jpeg,.png,.gif,.webp,.pdf,.txt,.cfg,.conf,.log">
+                    </div>
+                    <button type="submit" id="btnEnviarComentario" class="btn btn-primary btn-sm fw-semibold px-3">
+                        <i class="bi bi-send-fill me-1"></i> Enviar Mensaje
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
 
        <!-- Columna Derecha: Acciones y Cambio de Estado (Apartado 5.5, 5.10 y 5.11) -->
         <div class="col-lg-4">
@@ -317,7 +409,7 @@
                         <h6 class="fw-bold text-dark">Ticket Cerrado</h6>
                         <p class="small text-muted m-0">Este ticket ha concluido su ciclo de vida. No admite transiciones posteriores.</p>
                         <div class="mt-3" th:if="${ticket.encuestaHabilitada}">
-                            <span class="badge bg-success p-2">Encuesta habilitada para Fase 6</span>
+                            <span class="badge bg-success p-2">Encuesta habilitada</span>
                         </div>
                     </div>
 
@@ -375,7 +467,7 @@
 
 </div>
 
-<!-- Apartado 5.10 — Modal Emergente para Cambio de Estado (con motivo obligatorio en pausa y campos de resolución) -->
+<!-- Modal Emergente para Cambio de Estado (con motivo obligatorio en pausa y campos de resolución) -->
 <div class="modal fade" id="modalCambioEstado" tabindex="-1" aria-labelledby="modalCambioEstadoLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content border-0 shadow">
@@ -441,7 +533,7 @@
     </div>
 </div>
 
-<!-- Modal 5.11: Aceptar Solución (Resuelto -> Cerrado) -->
+<!-- Aceptar Solución (Resuelto -> Cerrado) -->
 <div class="modal fade" id="modalAceptarSolucion" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content border-0 shadow">
@@ -470,7 +562,7 @@
     </div>
 </div>
 
-<!-- Modal 5.11: Rechazar Solución (Resuelto -> En proceso) -->
+<!-- Rechazar Solución (Resuelto -> En proceso) -->
 <div class="modal fade" id="modalRechazarSolucion" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content border-0 shadow">
@@ -542,5 +634,116 @@ function prepararCambioEstado(nuevoEstado) {
 }
 </script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script th:inline="javascript">
+    const TICKET_ID_CHAT = /*[[${ticket.id}]]*/ 0;
+
+    function obtenerCookieCsrf(nombre) {
+        const valor = `; ${document.cookie}`;
+        const partes = valor.split(`; ${nombre}=`);
+        if (partes.length === 2) return decodeURIComponent(partes.pop().split(';').shift());
+        return '';
+    }
+
+    function escaparHtml(texto) {
+        const div = document.createElement('div');
+        div.innerText = texto;
+        return div.innerHTML;
+    }
+
+    async function cargarComentarios() {
+        const contenedor = document.getElementById('contenedorComentarios');
+        if (!contenedor || !TICKET_ID_CHAT) return;
+
+        try {
+            const resp = await fetch(`/api/v1/tickets/${TICKET_ID_CHAT}/comentarios`);
+            if (!resp.ok) throw new Error('No se pudieron cargar los comentarios.');
+            const lista = await resp.json();
+
+            if (lista.length === 0) {
+                contenedor.innerHTML = '<div class="text-muted small text-center py-3">Aún no hay mensajes en este ticket. Inicia la conversación abajo.</div>';
+                return;
+            }
+
+            contenedor.innerHTML = lista.map(c => {
+                const esAdmin = c.usuarioRol === 'ADMIN';
+                const badgeRol = esAdmin
+                    ? '<span class="badge bg-primary ms-1">Soporte</span>'
+                    : '<span class="badge bg-secondary ms-1">Cliente</span>';
+                const fondo = esAdmin ? 'bg-primary-subtle border-primary-subtle' : 'bg-light';
+                const fechaFmt = c.fecha ? c.fecha.replace('T', ' ').substring(0, 19) : '';
+
+                let bloqueAdjunto = '';
+                if (c.adjunto) {
+                    bloqueAdjunto = c.adjunto.esImagen
+                        ? `<div class="mt-2"><a href="${c.adjunto.urlVistaPrevia}" target="_blank"><img src="${c.adjunto.urlVistaPrevia}" class="rounded border" style="max-height: 140px;"></a></div>`
+                        : `<div class="mt-2"><a href="${c.adjunto.urlDescarga}" class="btn btn-sm btn-outline-dark"><i class="bi bi-paperclip me-1"></i>${escaparHtml(c.adjunto.nombre)} (${c.adjunto.tamanoFormateado})</a></div>`;
+                }
+
+                return `
+                    <div class="p-3 rounded border ${fondo}">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span class="fw-bold small">${escaparHtml(c.usuarioNombre)} ${badgeRol}</span>
+                            <span class="text-muted font-monospace" style="font-size: 0.75rem;">${fechaFmt}</span>
+                        </div>
+                        <div class="small text-dark" style="white-space: pre-wrap;">${escaparHtml(c.texto)}</div>
+                        ${bloqueAdjunto}
+                    </div>
+                `;
+            }).join('');
+
+            contenedor.scrollTop = contenedor.scrollHeight;
+        } catch (err) {
+            contenedor.innerHTML = `<div class="text-danger small text-center">${err.message}</div>`;
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        cargarComentarios();
+
+        const form = document.getElementById('formComentarioChat');
+        if (form) {
+            form.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const alerta = document.getElementById('alertaComentario');
+                const btn = document.getElementById('btnEnviarComentario');
+                const textoInput = document.getElementById('textoComentario');
+                const archivoInput = document.getElementById('archivoComentario');
+
+                alerta.classList.add('d-none');
+                btn.disabled = true;
+
+                try {
+                    const formData = new FormData();
+                    formData.append('texto', textoInput.value);
+                    if (archivoInput.files.length > 0) {
+                        formData.append('archivo', archivoInput.files[0]);
+                    }
+
+                    const resp = await fetch(`/api/v1/tickets/${TICKET_ID_CHAT}/comentarios`, {
+                        method: 'POST',
+                        headers: {
+                            'X-XSRF-TOKEN': obtenerCookieCsrf('XSRF-TOKEN')
+                        },
+                        body: formData
+                    });
+
+                    if (!resp.ok) {
+                        const errData = await resp.json().catch(() => ({}));
+                        throw new Error(errData.mensaje || 'No se pudo enviar el comentario.');
+                    }
+
+                    textoInput.value = '';
+                    archivoInput.value = '';
+                    await cargarComentarios();
+                } catch (err) {
+                    alerta.textContent = err.message;
+                    alerta.classList.remove('d-none');
+                } finally {
+                    btn.disabled = false;
+                }
+            });
+        }
+    });
+</script>
 </body>
 </html>

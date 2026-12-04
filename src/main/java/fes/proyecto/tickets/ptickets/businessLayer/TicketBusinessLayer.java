@@ -2,7 +2,6 @@ package fes.proyecto.tickets.ptickets.businessLayer;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.Year;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -12,6 +11,7 @@ import java.util.concurrent.ThreadLocalRandom;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -23,6 +23,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import fes.proyecto.tickets.ptickets.core.services.EmailService;
 import fes.proyecto.tickets.ptickets.dtos.AceptarSolucionDtoIn;
 import fes.proyecto.tickets.ptickets.dtos.CambioEstadoDtoIn;
 import fes.proyecto.tickets.ptickets.dtos.HistorialEstadoDto;
@@ -57,8 +58,8 @@ import fes.proyecto.tickets.ptickets.security.UsuarioAutenticado;
 
 /**
  * Capa de negocio para la gestión de tickets de atención a fallas.
- * Implementa la creación (5.1-5.2), consulta y filtros (5.3), y el ciclo de vida
- * y control de estados (5.4-5.11).
+ * Implementa la creación (5.1-5.2), consulta y filtros (5.3), el ciclo de vida
+ * y control de estados (5.4-5.11), y las notificaciones por correo (6.11).
  */
 @Service
 public class TicketBusinessLayer {
@@ -93,8 +94,10 @@ public class TicketBusinessLayer {
     private final IEstadoTicketRepository estadoRepository;
     private final IHistorialEstadoRepository historialRepository;
     private final TransactionTemplate transactionTemplate;
+    private final EmailService emailService;
 
-    @org.springframework.beans.factory.annotation.Autowired
+    // Constructor principal utilizado por Spring Boot (8 parámetros)
+    @Autowired
     public TicketBusinessLayer(
             ITicketRepository ticketRepository,
             IUsuarioRepository usuarioRepository,
@@ -102,7 +105,8 @@ public class TicketBusinessLayer {
             IPrioridadRepository prioridadRepository,
             IEstadoTicketRepository estadoRepository,
             IHistorialEstadoRepository historialRepository,
-            PlatformTransactionManager transactionManager) {
+            PlatformTransactionManager transactionManager,
+            EmailService emailService) {
         this.ticketRepository = ticketRepository;
         this.usuarioRepository = usuarioRepository;
         this.categoriaRepository = categoriaRepository;
@@ -110,9 +114,23 @@ public class TicketBusinessLayer {
         this.estadoRepository = estadoRepository;
         this.historialRepository = historialRepository;
         this.transactionTemplate = transactionManager != null ? new TransactionTemplate(transactionManager) : null;
+        this.emailService = emailService;
     }
 
-    // Constructor para compatibilidad con pruebas remotas
+    // Constructor de 7 parámetros sin EmailService (para TicketBusinessLayerTest)
+    public TicketBusinessLayer(
+            ITicketRepository ticketRepository,
+            IUsuarioRepository usuarioRepository,
+            ICategoriaFallaRepository categoriaRepository,
+            IPrioridadRepository prioridadRepository,
+            IEstadoTicketRepository estadoRepository,
+            IHistorialEstadoRepository historialRepository,
+            PlatformTransactionManager transactionManager) {
+        this(ticketRepository, usuarioRepository, categoriaRepository, prioridadRepository,
+                estadoRepository, historialRepository, transactionManager, null);
+    }
+
+    // Constructores para compatibilidad con pruebas remotas
     public TicketBusinessLayer(
             ITicketRepository ticketRepository,
             IUsuarioRepository usuarioRepository,
@@ -120,10 +138,23 @@ public class TicketBusinessLayer {
             IPrioridadRepository prioridadRepository,
             IEstadoTicketRepository estadoRepository,
             PlatformTransactionManager transactionManager) {
-        this(ticketRepository, usuarioRepository, categoriaRepository, prioridadRepository, estadoRepository, null, transactionManager);
+        this(ticketRepository, usuarioRepository, categoriaRepository, prioridadRepository,
+                estadoRepository, null, transactionManager, null);
     }
 
-    // Constructor para compatibilidad con pruebas unitarias locales
+    public TicketBusinessLayer(
+            ITicketRepository ticketRepository,
+            IUsuarioRepository usuarioRepository,
+            ICategoriaFallaRepository categoriaRepository,
+            IPrioridadRepository prioridadRepository,
+            IEstadoTicketRepository estadoRepository,
+            PlatformTransactionManager transactionManager,
+            EmailService emailService) {
+        this(ticketRepository, usuarioRepository, categoriaRepository, prioridadRepository,
+                estadoRepository, null, transactionManager, emailService);
+    }
+
+    // Constructores para compatibilidad con pruebas unitarias locales
     public TicketBusinessLayer(
             ITicketRepository ticketRepository,
             IEstadoTicketRepository estadoRepository,
@@ -131,12 +162,23 @@ public class TicketBusinessLayer {
             IUsuarioRepository usuarioRepository,
             ICategoriaFallaRepository categoriaRepository,
             IPrioridadRepository prioridadRepository) {
-        this(ticketRepository, usuarioRepository, categoriaRepository, prioridadRepository, estadoRepository, historialRepository, null);
+        this(ticketRepository, usuarioRepository, categoriaRepository, prioridadRepository,
+                estadoRepository, historialRepository, null, null);
     }
 
-    // =========================================================================
-    // Apartado 5.1 y 5.2 — Creación de ticket con asignación al azar e idempotencia
-    // =========================================================================
+    public TicketBusinessLayer(
+            ITicketRepository ticketRepository,
+            IEstadoTicketRepository estadoRepository,
+            IHistorialEstadoRepository historialRepository,
+            IUsuarioRepository usuarioRepository,
+            ICategoriaFallaRepository categoriaRepository,
+            IPrioridadRepository prioridadRepository,
+            EmailService emailService) {
+        this(ticketRepository, usuarioRepository, categoriaRepository, prioridadRepository,
+                estadoRepository, historialRepository, null, emailService);
+    }
+
+    // Creación de ticket con asignación al azar e idempotencia
 
     public ResultadoRegistro agregar(TicketDtoIn dtoIn, int idUsuarioSesion) {
         if (transactionTemplate != null) {
@@ -186,8 +228,8 @@ public class TicketBusinessLayer {
 
         Usuario cliente = usuarioRepository.findById(idUsuarioSesion)
                 .orElseThrow(() -> new NoAutenticadoException("La sesión no corresponde a un usuario registrado"));
-                
-            if ("CLIENTE".equalsIgnoreCase(cliente.getRol()) && !cliente.isVerificado()) {
+
+        if ("CLIENTE".equalsIgnoreCase(cliente.getRol()) && !cliente.isVerificado()) {
             throw new AccesoDenegadoException(
                     "Debes verificar tu correo electrónico antes de levantar un ticket.");
         }
@@ -229,7 +271,9 @@ public class TicketBusinessLayer {
         ResultadoRegistro res = agregar(dtoIn, operador.getId());
         return obtenerPorId(res.idDto().getId());
     }
-    // punto 5.3 consultas y filtros
+
+    // Punto 5.3 consultas y filtros
+
     @Transactional(readOnly = true)
     public PaginaDto<TicketDto> obtenerTodos(TicketFiltroDto filtroDto, int page, int size, UsuarioAutenticado sesion) {
         TicketFiltroDto f = filtroDto != null ? filtroDto : new TicketFiltroDto();
@@ -315,9 +359,7 @@ public class TicketBusinessLayer {
                 .toList();
     }
 
-
-    // punto 5.4 al 5.11  Ciclo de vida, transiciones e historial
-
+    // Punto 5.4 al 5.11 Ciclo de vida, transiciones e historial
 
     public boolean esTransicionPermitida(String estadoActual, String nuevoEstado) {
         if (estadoActual == null || nuevoEstado == null) {
@@ -492,6 +534,19 @@ public class TicketBusinessLayer {
         }
 
         Ticket guardado = ticketRepository.save(ticket);
+
+        // Punto 6.11: Notificar al cliente sobre el cambio de estado
+        if (emailService != null && guardado.getUsuario() != null) {
+            emailService.enviarNotificacionCambioEstado(
+                    guardado.getUsuario().getEmail(),
+                    guardado.getUsuario().getNombre(),
+                    guardado.getFolio(),
+                    estadoActual,
+                    nuevoEstado,
+                    dtoIn.getMotivo()
+            );
+        }
+
         return Mappers.toDto(guardado, obtenerTransicionesPermitidas(guardado.getEstado().getNombre()));
     }
 
@@ -539,6 +594,31 @@ public class TicketBusinessLayer {
         ticket.setEncuestaHabilitada(true);
 
         Ticket guardado = ticketRepository.save(ticket);
+
+        // Punto 6.11: Notificar cierre por aceptación de solución
+        if (emailService != null) {
+            if (guardado.getUsuario() != null) {
+                emailService.enviarNotificacionCambioEstado(
+                        guardado.getUsuario().getEmail(),
+                        guardado.getUsuario().getNombre(),
+                        guardado.getFolio(),
+                        ESTADO_RESUELTO,
+                        ESTADO_CERRADO,
+                        "Solución confirmada y ticket cerrado."
+                );
+            }
+            if (guardado.getAdministradorAsignado() != null) {
+                emailService.enviarNotificacionCambioEstado(
+                        guardado.getAdministradorAsignado().getEmail(),
+                        guardado.getAdministradorAsignado().getNombre(),
+                        guardado.getFolio(),
+                        ESTADO_RESUELTO,
+                        ESTADO_CERRADO,
+                        "El cliente confirmó la solución y cerró el ticket."
+                );
+            }
+        }
+
         return Mappers.toDto(guardado, Collections.emptySet());
     }
 
@@ -584,6 +664,19 @@ public class TicketBusinessLayer {
         ticket.setEncuestaHabilitada(false);
 
         Ticket guardado = ticketRepository.save(ticket);
+
+        // Punto 6.11: Notificar al administrador asignado que la solución fue rechazada
+        if (emailService != null && guardado.getAdministradorAsignado() != null) {
+            emailService.enviarNotificacionCambioEstado(
+                    guardado.getAdministradorAsignado().getEmail(),
+                    guardado.getAdministradorAsignado().getNombre(),
+                    guardado.getFolio(),
+                    ESTADO_RESUELTO,
+                    ESTADO_EN_PROCESO,
+                    "Solución rechazada por el cliente: " + dtoIn.getMotivo().trim()
+            );
+        }
+
         return Mappers.toDto(guardado, obtenerTransicionesPermitidas(ESTADO_EN_PROCESO));
     }
 

@@ -83,6 +83,13 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/v1/tickets/*/aceptar-solucion").hasRole("CLIENTE")
                 .requestMatchers(HttpMethod.POST, "/api/v1/tickets/*/rechazar-solucion").hasRole("CLIENTE")
 
+                // Punto 6.8 - Adjuntos de tickets
+                .requestMatchers("/api/v1/tickets/*/adjuntos/**").hasAnyRole("CLIENTE", "ADMIN")
+                .requestMatchers(HttpMethod.GET, "/api/v1/adjuntos/**").hasAnyRole("CLIENTE", "ADMIN")
+
+                // Puntos 6.9 y 6.10 - Hilo de comentarios de tickets
+                .requestMatchers("/api/v1/tickets/*/comentarios/**").hasAnyRole("CLIENTE", "ADMIN")
+
                 .anyRequest().authenticated())
 
             .csrf(csrf -> csrf
