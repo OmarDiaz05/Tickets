@@ -81,7 +81,7 @@ docker compose down -v
 
 ## 5. Ejecutar con perfil `demo` sin afectar el funcionamiento normal
 
-Por defecto, `docker-compose.yml` usa `SPRING_PROFILES_ACTIVE=default` (solo catálogos y cuentas fijas de `DataInitializer`).  
+Por defecto, `docker-compose.yml` usa `SPRING_PROFILES_ACTIVE=default` (solo catálogos, cargados por la migración `V2__catalogos.sql` de Flyway, y cuentas fijas de `DataInitializer`).  
 Para levantar una sesión con los **6 tickets sintéticos y 2 encuestas** de `DemoDataInitializer` sin modificar el archivo `docker-compose.yml` ni `.env`:
 
 En PowerShell (Windows):

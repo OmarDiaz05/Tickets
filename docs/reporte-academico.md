@@ -74,7 +74,7 @@ Se mantuvo una arquitectura por capas directa y coherente con el proyecto de ref
 3. **`repositories`:** interfaces `JpaRepository` y `JpaSpecificationExecutor` para acceso a PostgreSQL, filtros dinámicos (`TicketSpecifications`) y consultas agregadas JPQL (promedios de encuestas y conteo por estado).
 4. **`entities` y `dtos`:** separación clara entre entidades JPA y objetos de transferencia, apoyada en `helpers/Mappers` y `helpers/FolioGenerator`.
 5. **`core/services`:** servicios reutilizables para envío de correo (`EmailService`) y almacenamiento seguro de archivos en servidor (`ArchivoStorageService`).
-6. **`config`, `security` y `exceptions`:** configuración centralizada de Spring Security, Swagger, inicialización de catálogos (`DataInitializer`), datos sintéticos de demostración (`DemoDataInitializer`) y manejo uniforme de errores (`GlobalExceptionHandler` con `ErrorDto`).
+6. **`config`, `security` y `exceptions`:** configuración centralizada de Spring Security, Swagger, carga de números de empleado y usuarios fijos de prueba (`DataInitializer`; los catálogos los carga Flyway con `V2__catalogos.sql`), datos sintéticos de demostración (`DemoDataInitializer`) y manejo uniforme de errores (`GlobalExceptionHandler` con `ErrorDto`).
 
 ---
 

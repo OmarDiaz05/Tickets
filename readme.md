@@ -90,14 +90,45 @@ APP_DEMO_ADMIN_PASSWORD=<definir>
 
 ## 5. Configuración de base de datos
 
-- El sistema utiliza `spring.jpa.hibernate.ddl-auto=update` con dialecto `PostgreSQLDialect`.
-- Al iniciar en cualquier perfil distinto de `prod`, `DataInitializer` inserta automáticamente (solo si las tablas están vacías):
+- El esquema lo administra **Flyway** con los scripts de `src/main/resources/db/migration`. Hibernate usa `spring.jpa.hibernate.ddl-auto=validate`: no crea ni altera tablas, y si el esquema no coincide con las entidades la aplicación no arranca e indica qué falta.
+- `V1__esquema_inicial.sql` crea las 12 tablas con sus columnas, longitudes, claves únicas y foráneas.
+- `V2__catalogos.sql` inserta los catálogos (solo las filas que no existan por nombre):
   - **Roles:** `Cliente`, `Administrador`.
   - **Estados del ticket:** `Abierto`, `Registrado`, `En proceso`, `En pausa`, `Resuelto`, `Cerrado`.
   - **Prioridades:** `Baja`, `Media`, `Alta`, `Crítica`.
   - **Categorías de falla:** `Conectividad`, `Enrutamiento`, `Servicio web`, `DNS`, `Red inalámbrica`.
-  - **Números de empleado autorizados** (`100000001` a `100000005` disponibles; `100000006` ya usado; `100000007` inactivo) y **2 usuarios fijos** de prueba.
+- Al iniciar en cualquier perfil distinto de `prod`, `DataInitializer` inserta los **números de empleado autorizados** (`100000001` a `100000005` disponibles; `100000006` ya usado; `100000007` inactivo; solo si la tabla está vacía) y los **2 usuarios fijos** de prueba.
 - Los archivos adjuntos se almacenan en el servidor dentro de la carpeta configurada en `app.storage.upload-dir` (`uploads/` por defecto) con límite máximo de **5 MB** por archivo.
+
+### Migraciones de base de datos
+
+Flyway aplica al arrancar, en orden, los scripts `V<n>__<descripcion>.sql` que aún no estén registrados en la tabla `flyway_schema_history`.
+
+- **Base nueva** (por ejemplo, el PostgreSQL de Docker): ejecuta `V1`, `V2` y las siguientes.
+- **Base existente sin historial** (la base de Neon creada antes de usar Flyway): con `spring.flyway.baseline-on-migrate=true` y `spring.flyway.baseline-version=1`, Flyway registra `V1` como *baseline* sin ejecutarla y aplica desde `V2`. Los datos existentes no se modifican.
+
+**Crear una migración nueva**
+
+1. Cambia la entidad JPA.
+2. Crea `src/main/resources/db/migration/V3__descripcion_breve.sql` (el siguiente número libre, dos guiones bajos, descripción en minúsculas con `_`) con el SQL de PostgreSQL equivalente, por ejemplo:
+   ```sql
+   alter table tickets add column ubicacion varchar(100);
+   ```
+3. Arranca la aplicación o corre las pruebas: Flyway aplica `V3` y `validate` confirma que el esquema coincide con las entidades.
+
+**Nunca edites una migración ya aplicada.** Flyway guarda el checksum de cada script; si cambias `V1` o `V2` después de aplicarlas, la aplicación no arranca por un error de validación. Cualquier corrección va en una migración nueva (`V4__...`).
+
+**Revisar el historial**
+
+```sql
+select installed_rank, version, description, type, script, installed_on, success
+from flyway_schema_history
+order by installed_rank;
+```
+
+En Neon, la primera fila es `<< Flyway Baseline >>` (tipo `BASELINE`) y en una base nueva es `esquema inicial` (tipo `SQL`). `success = false` indica una migración que falló y debe corregirse antes de volver a arrancar.
+
+Las pruebas automatizadas usan las mismas migraciones sobre H2 en modo PostgreSQL, con una base en memoria distinta para cada contexto de Spring.
 
 ---
 
