@@ -75,11 +75,15 @@ public class SecurityConfig {
                 // Punto 5.2 - Solo los clientes levantan tickets
                 .requestMatchers(HttpMethod.POST, "/api/v1/tickets").hasRole("CLIENTE")
 
+                // Punto 7.2 - Métricas para gráficas del panel administrador
+                .requestMatchers(HttpMethod.GET, "/api/v1/tickets/metricas/**").hasRole("ADMIN")
+
                 // Punto 5.3 al 5.11 - Gestión y ciclo de vida de tickets
                 .requestMatchers(HttpMethod.GET, "/api/v1/tickets", "/api/v1/tickets/*").hasAnyRole("CLIENTE", "ADMIN")
                 .requestMatchers(HttpMethod.GET, "/api/v1/tickets/mis-tickets").hasRole("CLIENTE")
                 .requestMatchers(HttpMethod.PATCH, "/api/v1/tickets/*/estado").hasAnyRole("CLIENTE", "ADMIN")
                 .requestMatchers(HttpMethod.GET, "/api/v1/tickets/*/historial").hasAnyRole("CLIENTE", "ADMIN")
+                .requestMatchers(HttpMethod.GET, "/api/v1/tickets/*/reporte").hasAnyRole("CLIENTE", "ADMIN")
                 .requestMatchers(HttpMethod.POST, "/api/v1/tickets/*/aceptar-solucion").hasRole("CLIENTE")
                 .requestMatchers(HttpMethod.POST, "/api/v1/tickets/*/rechazar-solucion").hasRole("CLIENTE")
 
@@ -89,6 +93,11 @@ public class SecurityConfig {
 
                 // Puntos 6.9 y 6.10 - Hilo de comentarios de tickets
                 .requestMatchers("/api/v1/tickets/*/comentarios/**").hasAnyRole("CLIENTE", "ADMIN")
+
+                // Puntos 6.13 y 6.14 - Encuesta de satisfacción y promedios de calidad
+                .requestMatchers(HttpMethod.POST, "/api/v1/tickets/*/encuesta").hasRole("CLIENTE")
+                .requestMatchers(HttpMethod.GET, "/api/v1/tickets/*/encuesta").hasAnyRole("CLIENTE", "ADMIN")
+                .requestMatchers(HttpMethod.GET, "/api/v1/encuestas/**").hasRole("ADMIN")
 
                 .anyRequest().authenticated())
 

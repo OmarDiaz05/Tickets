@@ -7,12 +7,14 @@ import java.util.Set;
 
 import org.springframework.data.domain.Page;
 
+import fes.proyecto.tickets.ptickets.dtos.EncuestaTicketDto;
 import fes.proyecto.tickets.ptickets.dtos.HistorialEstadoDto;
 import fes.proyecto.tickets.ptickets.dtos.PaginaDto;
 import fes.proyecto.tickets.ptickets.dtos.TicketDto;
 import fes.proyecto.tickets.ptickets.dtos.TicketDtoIn;
 import fes.proyecto.tickets.ptickets.dtos.UsuarioDto;
 import fes.proyecto.tickets.ptickets.dtos.UsuarioDtoIn;
+import fes.proyecto.tickets.ptickets.entities.EncuestaTicket;
 import fes.proyecto.tickets.ptickets.entities.HistorialEstado;
 import fes.proyecto.tickets.ptickets.entities.Ticket;
 import fes.proyecto.tickets.ptickets.entities.Usuario;
@@ -179,6 +181,28 @@ public class Mappers {
             dto.setUsuarioNombre(entity.getUsuario().getNombre());
         }
         dto.setMotivo(entity.getMotivo());
+        return dto;
+    }
+
+    public static EncuestaTicketDto toDto(EncuestaTicket entity) {
+        if (entity == null) {
+            return null;
+        }
+        EncuestaTicketDto dto = new EncuestaTicketDto();
+        dto.setId(entity.getId());
+        if (entity.getTicket() != null) {
+            dto.setTicketId(entity.getTicket().getId());
+            dto.setTicketFolio(entity.getTicket().getFolio());
+            if (entity.getTicket().getCategoria() != null) {
+                dto.setCategoriaNombre(entity.getTicket().getCategoria().getNombre());
+            }
+            if (entity.getTicket().getAdministradorAsignado() != null) {
+                dto.setAdministradorAsignadoNombre(entity.getTicket().getAdministradorAsignado().getNombre());
+            }
+        }
+        dto.setEstrellas(entity.getEstrellas());
+        dto.setComentario(entity.getComentario());
+        dto.setFecha(entity.getFecha());
         return dto;
     }
 }
