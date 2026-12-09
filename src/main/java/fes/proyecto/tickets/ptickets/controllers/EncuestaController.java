@@ -38,7 +38,7 @@ public class EncuestaController {
     }
 
     @Operation(
-            summary = "Registrar encuesta de satisfacción (Punto 6.13)",
+            summary = "Registrar encuesta de satisfacción",
             description = "Permite al cliente titular calificar un ticket cerrado de 1 a 5 estrellas con comentario opcional, una sola vez por ticket.")
     @ApiResponses({
         @ApiResponse(responseCode = "201", description = "Encuesta registrada exitosamente"),
@@ -62,7 +62,7 @@ public class EncuestaController {
     }
 
     @Operation(
-            summary = "Consultar encuesta de un ticket (Punto 6.13)",
+            summary = "Consultar encuesta de un ticket",
             description = "Devuelve la calificación registrada para el ticket. Accesible para el cliente titular y administradores.")
     @ApiResponses({
         @ApiResponse(responseCode = "200", description = "Encuesta encontrada"),
@@ -80,7 +80,7 @@ public class EncuestaController {
     }
 
     @Operation(
-            summary = "Promedios de satisfacción por categoría (Punto 6.14)",
+            summary = "Promedios de satisfacción por categoría",
             description = "Solo para administradores. Devuelve el promedio de estrellas y total de encuestas agrupado por categoría de falla.")
     @ApiResponses({
         @ApiResponse(responseCode = "200", description = "Promedios por categoría obtenidos exitosamente"),
@@ -95,7 +95,7 @@ public class EncuestaController {
     }
 
     @Operation(
-            summary = "Promedios de satisfacción por administrador (Punto 6.14)",
+            summary = "Promedios de satisfacción por administrador",
             description = "Solo para administradores. Devuelve el promedio de estrellas y total de encuestas agrupado por administrador asignado.")
     @ApiResponses({
         @ApiResponse(responseCode = "200", description = "Promedios por administrador obtenidos exitosamente"),
@@ -110,7 +110,7 @@ public class EncuestaController {
     }
 
     @Operation(
-            summary = "Resumen general de encuestas de satisfacción (Punto 6.14)",
+            summary = "Resumen general de encuestas de satisfacción",
             description = "Solo para administradores. Devuelve promedio general, total de encuestas, promedios por categoría y por administrador.")
     @ApiResponses({
         @ApiResponse(responseCode = "200", description = "Resumen de calidad obtenido exitosamente"),

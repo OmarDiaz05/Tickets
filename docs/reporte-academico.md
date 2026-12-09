@@ -74,7 +74,7 @@ Se mantuvo una arquitectura por capas directa y coherente con el proyecto de ref
 3. **`repositories`:** interfaces `JpaRepository` y `JpaSpecificationExecutor` para acceso a PostgreSQL, filtros dinámicos (`TicketSpecifications`) y consultas agregadas JPQL (promedios de encuestas y conteo por estado).
 4. **`entities` y `dtos`:** separación clara entre entidades JPA y objetos de transferencia, apoyada en `helpers/Mappers` y `helpers/FolioGenerator`.
 5. **`core/services`:** servicios reutilizables para envío de correo (`EmailService`) y almacenamiento seguro de archivos en servidor (`ArchivoStorageService`).
-6. **`config`, `security` y `exceptions`:** configuración centralizada de Spring Security, Swagger, inicialización de catálogos (`DataInitializer`), datos sintéticos de demostración (`DemoDataInitializer`) y manejo uniforme de errores (`GlobalExceptionHandler` con `ErrorDto`).
+6. **`config`, `security` y `exceptions`:** configuración centralizada de Spring Security, Swagger, carga de números de empleado y usuarios fijos de prueba (`DataInitializer`; los catálogos los carga Flyway con `V2__catalogos.sql`), datos sintéticos de demostración (`DemoDataInitializer`) y manejo uniforme de errores (`GlobalExceptionHandler` con `ErrorDto`).
 
 ---
 
@@ -167,11 +167,11 @@ Para demostrar en clase todos los flujos sin utilizar datos personales reales:
    ```powershell
    .\gradlew.bat bootRun --args="--spring.profiles.active=demo"
    ```
-2. **Flujo Administrador (`admin.fijo@aragon.unam.mx` / `AdminPass123`):**
+2. **Flujo Administrador (`admin.fijo@aragon.unam.mx`, contraseña definida en `APP_SEED_ADMIN_PASSWORD` del `.env`):**
    - Revisar en `/tickets/admin` las gráficas **Chart.js** de distribución por estado (6 tickets) y promedio de encuestas (4.50 ★ por categoría y por administrador).
    - Aplicar filtros combinados sin recargar página (por estado, prioridad, categoría, administrador o rango de fechas).
    - Gestionar el ticket `FESA-2026-006` (`Abierto → Registrado → En proceso → En pausa → Resuelto`).
-3. **Flujo Cliente (`cliente.fijo@aragon.unam.mx` / `Password123`):**
+3. **Flujo Cliente (`cliente.fijo@aragon.unam.mx`, contraseña definida en `APP_SEED_CLIENTE_PASSWORD` del `.env`):**
    - En `/tickets/mis-tickets`, abrir `FESA-2026-003` (en estado `Resuelto`) para demostrar *Aceptar* o *Rechazar* solución y posteriormente contestar la encuesta de 1 a 5 estrellas.
    - Abrir `FESA-2026-001` (`Cerrado`) para mostrar el stepper completo, el hilo de seguimiento, la calificación registrada y el botón **Ver Reporte** (`/tickets/1/reporte`).
 4. **Flujo API REST:** abrir `/swagger-ui.html` y consultar `GET /api/v1/tickets/1/reporte` y `GET /api/v1/encuestas/resumen`.

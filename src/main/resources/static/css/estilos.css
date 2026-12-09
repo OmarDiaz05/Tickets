@@ -145,7 +145,7 @@ main,
     vertical-align: middle;
 }
 
-/* ---------- Insignias unificadas por Estado (Punto 7.1) ---------- */
+/* ---------- Insignias unificadas por Estado ---------- */
 
 .badge-estado {
     display: inline-flex;
@@ -200,7 +200,7 @@ main,
     border: 1px solid #082847;
 }
 
-/* ---------- Insignias unificadas por Prioridad (Punto 7.1) ---------- */
+/* ---------- Insignias unificadas por Prioridad ---------- */
 
 .badge-prioridad {
     display: inline-flex;
@@ -345,7 +345,7 @@ footer {
     color: var(--color-texto-suave);
 }
 
-/* ---------- Adaptación a tablets y celulares (Punto 7.1) ---------- */
+/* ---------- Adaptación a tablets y celulares ---------- */
 
 @media (max-width: 991.98px) {
     .sidebar-acciones-sticky {
@@ -437,7 +437,7 @@ footer {
     }
 }
 
-/* ---------- Estilos de impresión para Reporte Técnico (Punto 7.4) ---------- */
+/* ---------- Estilos de impresión para Reporte Técnico ---------- */
 
 @media print {
     .no-imprimir,

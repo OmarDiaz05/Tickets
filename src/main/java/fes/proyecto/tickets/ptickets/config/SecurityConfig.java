@@ -69,7 +69,9 @@ public class SecurityConfig {
                 // Apartado 4.3 - Permisos por rol en API:
                 .requestMatchers(HttpMethod.DELETE, "/api/v1/usuarios/*").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.PATCH, "/api/v1/usuarios/*/activar").hasRole("ADMIN")
-                .requestMatchers(HttpMethod.GET, "/api/v1/usuarios", "/api/v1/usuarios/*").hasAnyRole("ADMIN", "CLIENTE")
+                // Solo ADMIN lista usuarios; un CLIENTE solo consulta su propio id (lo valida UsuarioBusinessLayer)
+                .requestMatchers(HttpMethod.GET, "/api/v1/usuarios").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.GET, "/api/v1/usuarios/*").hasAnyRole("ADMIN", "CLIENTE")
                 .requestMatchers(HttpMethod.PUT, "/api/v1/usuarios/*").hasAnyRole("ADMIN", "CLIENTE")
 
                 // Punto 5.2 - Solo los clientes levantan tickets
