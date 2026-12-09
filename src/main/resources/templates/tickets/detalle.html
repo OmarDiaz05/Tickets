@@ -1,0 +1,1321 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+<head th:replace="~{fragments/layout :: head('Detalle de Ticket ' + ${ticket.folio})}"></head>
+<body>
+
+<div th:replace="~{fragments/navbar :: navbar}"></div>
+
+<!-- Contenedor de avisos en pantalla (Punto 6.16) -->
+<div class="toast-container position-fixed bottom-0 end-0 p-3" id="contenedorToasts" style="z-index: 1090;" aria-live="polite" aria-atomic="true"></div>
+
+<main class="container py-4 contenido-principal">
+
+    <!-- Mensajes de feedback -->
+    <div th:if="${mensaje}" id="flashMensajeServidor" class="alert alert-success alert-dismissible fade show shadow-sm" role="alert">
+        <i class="bi bi-check-circle-fill me-2"></i>
+        <span th:text="${mensaje}">Operación completada con éxito</span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+    </div>
+    <div th:if="${error}" id="flashErrorServidor" class="alert alert-danger alert-dismissible fade show shadow-sm" role="alert">
+        <i class="bi bi-exclamation-triangle-fill me-2"></i>
+        <span th:text="${error}">Error en la operación</span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+    </div>
+
+    <!-- Barra superior de navegación y estado -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2 border-bottom pb-3 encabezado-pagina">
+        <div>
+            <div class="d-flex align-items-center flex-wrap gap-2 mb-1">
+                <span class="badge bg-secondary font-monospace fs-6" th:text="${ticket.folio}">TICK-2026-0001</span>
+                <span id="badgeEstadoHeader"
+                      th:class="${ticket.estadoNombre == 'Abierto' ? 'badge-estado badge-estado-lg badge-estado-abierto'
+                        : (ticket.estadoNombre == 'Registrado' ? 'badge-estado badge-estado-lg badge-estado-registrado'
+                        : (ticket.estadoNombre == 'En proceso' ? 'badge-estado badge-estado-lg badge-estado-proceso'
+                        : (ticket.estadoNombre == 'En pausa' ? 'badge-estado badge-estado-lg badge-estado-pausa'
+                        : (ticket.estadoNombre == 'Resuelto' ? 'badge-estado badge-estado-lg badge-estado-resuelto' : 'badge-estado badge-estado-lg badge-estado-cerrado'))))}"
+                      th:text="${ticket.estadoNombre}">Abierto</span>
+                <span th:replace="~{fragments/layout :: badgePrioridad(${ticket.prioridadNombre})}"></span>
+            </div>
+            <h3 class="fw-bold m-0 text-dark" th:text="${ticket.categoriaNombre + ' - ' + ticket.areaAfectada}">Falla de Conectividad</h3>
+        </div>
+        <div class="d-flex gap-2 acciones-header-movil">
+            <a th:href="@{'/tickets/' + ${ticket.id} + '/reporte'}" class="btn btn-outline-primario btn-sm">
+                <i class="bi bi-file-earmark-text-fill me-1"></i> Ver Reporte
+            </a>
+            <a th:if="${!esAdmin}" th:href="@{/tickets/mis-tickets}" class="btn btn-outline-secondary btn-sm">
+                <i class="bi bi-arrow-left me-1"></i> Mis Tickets
+            </a>
+            <a th:if="${esAdmin}" th:href="@{/tickets/admin}" class="btn btn-outline-primario btn-sm">
+                <i class="bi bi-shield-lock-fill me-1"></i> Panel Admin
+            </a>
+        </div>
+    </div>
+
+    <!-- Componente Visual: Progreso de Estados (Stepper) -->
+    <div class="card card-fesa mb-4">
+        <div class="card-body py-4 px-3 px-md-5">
+            <h6 class="text-uppercase text-muted fw-bold mb-4 small">
+                <i class="bi bi-diagram-3-fill me-1 text-primary"></i> Ciclo de Vida del Ticket
+            </h6>
+            <div class="stepper-wrapper">
+                <!-- 1. Abierto -->
+                <div class="stepper-item"
+                     th:classappend="${ticket.estadoNombre == 'Abierto' ? 'active' : 'completed'}">
+                    <div class="step-counter"><i class="bi bi-folder-check"></i></div>
+                    <div class="step-name">1. Abierto</div>
+                </div>
+                <!-- 2. Registrado -->
+                <div class="stepper-item"
+                     th:classappend="${ticket.estadoNombre == 'Registrado' ? 'active' : (ticket.estadoNombre != 'Abierto' ? 'completed' : '')}">
+                    <div class="step-counter"><i class="bi bi-person-check-fill"></i></div>
+                    <div class="step-name">2. Registrado</div>
+                </div>
+                <!-- 3. En proceso -->
+                <div class="stepper-item"
+                     th:classappend="${ticket.estadoNombre == 'En proceso' ? 'active' : (ticket.estadoNombre == 'En pausa' or ticket.estadoNombre == 'Resuelto' or ticket.estadoNombre == 'Cerrado' ? 'completed' : '')}">
+                    <div class="step-counter"><i class="bi bi-gear-fill"></i></div>
+                    <div class="step-name">3. En proceso</div>
+                </div>
+                <!-- 4. En pausa -->
+                <div class="stepper-item"
+                     th:classappend="${ticket.estadoNombre == 'En pausa' ? 'paused' : (ticket.estadoNombre == 'Resuelto' or ticket.estadoNombre == 'Cerrado' ? 'completed' : '')}">
+                    <div class="step-counter"><i class="bi bi-pause-fill"></i></div>
+                    <div class="step-name">4. En pausa</div>
+                </div>
+                <!-- 5. Resuelto -->
+                <div class="stepper-item"
+                     th:classappend="${ticket.estadoNombre == 'Resuelto' ? 'active' : (ticket.estadoNombre == 'Cerrado' ? 'completed' : '')}">
+                    <div class="step-counter"><i class="bi bi-check2-circle"></i></div>
+                    <div class="step-name">5. Resuelto</div>
+                </div>
+                <!-- 6. Cerrado -->
+                <div class="stepper-item"
+                     th:classappend="${ticket.estadoNombre == 'Cerrado' ? 'completed' : ''}">
+                    <div class="step-counter"><i class="bi bi-lock-fill"></i></div>
+                    <div class="step-name">6. Cerrado</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Ficha de Datos del Ticket y Panel de Acciones (Estructura corregida: col-lg-8 + col-lg-4) -->
+    <div class="row g-4">
+        <!-- Columna Izquierda: Información Técnica, Diagnóstico, Encuesta, Adjuntos, Chat e Historial -->
+        <div class="col-lg-8">
+
+            <!-- Información de la Incidencia -->
+            <div class="card card-fesa mb-4">
+                <div class="card-header bg-white py-3 border-bottom">
+                    <h5 class="fw-bold m-0 text-dark">
+                        <i class="bi bi-info-circle-fill text-primary me-2"></i>Información de la Incidencia
+                    </h5>
+                </div>
+                <div class="card-body p-4">
+                    <div class="mb-3">
+                        <label class="text-muted small text-uppercase fw-bold d-block">Descripción del Problema</label>
+                        <p class="fs-6 lead bg-light p-3 rounded border text-dark m-0" th:text="${ticket.descripcion}">
+                            Descripción de la falla reportada por el usuario.
+                        </p>
+                    </div>
+
+                    <div class="row g-3">
+                        <div class="col-sm-6">
+                            <span class="text-muted small text-uppercase fw-bold d-block">Cliente que reporta</span>
+                            <span class="fw-semibold text-dark" th:text="${ticket.usuarioNombre + ' (' + ticket.usuarioEmail + ')'}">Juan Pérez</span>
+                        </div>
+                        <div class="col-sm-6">
+                            <span class="text-muted small text-uppercase fw-bold d-block">Administrador Asignado</span>
+                            <span class="fw-semibold text-primary" th:text="${ticket.administradorAsignadoNombre != null ? ticket.administradorAsignadoNombre : 'Pendiente de asignación'}">Carlos Ruiz</span>
+                        </div>
+                        <div class="col-sm-6">
+                            <span class="text-muted small text-uppercase fw-bold d-block">Área Afectada</span>
+                            <span class="fw-semibold text-dark" th:text="${ticket.areaAfectada != null ? ticket.areaAfectada : 'No especificada'}">Laboratorio L4</span>
+                        </div>
+                        <div class="col-sm-6">
+                            <span class="text-muted small text-uppercase fw-bold d-block">Servicio Impactado</span>
+                            <span class="fw-semibold text-dark" th:text="${ticket.servicioImpactado != null ? ticket.servicioImpactado : 'No especificado'}">Navegación Web</span>
+                        </div>
+                        <div class="col-sm-6">
+                            <span class="text-muted small text-uppercase fw-bold d-block">¿Desde cuándo ocurre?</span>
+                            <span class="fw-semibold text-dark" th:text="${ticket.desdeCuando != null ? #temporals.format(ticket.desdeCuando, 'dd/MM/yyyy HH:mm') : 'No especificado'}">08/12/2026 08:30</span>
+                        </div>
+                        <div class="col-sm-6">
+                            <span class="text-muted small text-uppercase fw-bold d-block">Medio de Transmisión</span>
+                            <span class="fw-semibold text-dark" th:text="${ticket.medioTransmision != null ? ticket.medioTransmision : 'No especificado'}">Cable UTP Cat 6</span>
+                        </div>
+                        <div class="col-sm-6">
+                            <span class="text-muted small text-uppercase fw-bold d-block">Fecha de Apertura</span>
+                            <span class="small text-muted" th:text="${#temporals.format(ticket.fechaRegistro, 'dd/MM/yyyy HH:mm:ss')}">29/11/2026 10:00:00</span>
+                        </div>
+                        <div class="col-sm-6">
+                            <span class="text-muted small text-uppercase fw-bold d-block">Fecha de Cierre</span>
+                            <span class="small text-muted" th:text="${ticket.fechaCierre != null ? #temporals.format(ticket.fechaCierre, 'dd/MM/yyyy HH:mm:ss') : 'En curso'}">En curso</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Diagnóstico y Cierre -->
+            <div th:if="${ticket.estadoNombre == 'Resuelto' or ticket.estadoNombre == 'Cerrado'}" class="card shadow-sm border-0 mb-4 rounded-3 border-start border-success border-4">
+                <div class="card-header bg-white py-3 border-bottom">
+                    <h5 class="fw-bold m-0 text-success">
+                        <i class="bi bi-shield-check me-2"></i>Diagnóstico y Resolución Técnica
+                    </h5>
+                </div>
+                <div class="card-body p-4">
+                    <div class="mb-3" th:if="${ticket.causaRaiz != null}">
+                        <strong class="text-dark d-block">Causa Raíz Identificada:</strong>
+                        <p class="bg-light p-2 rounded border small text-muted m-0" th:text="${ticket.causaRaiz}"></p>
+                    </div>
+                    <div class="mb-3" th:if="${ticket.accionesCorrectivas != null}">
+                        <strong class="text-dark d-block">Acciones Correctivas Aplicadas:</strong>
+                        <p class="bg-light p-2 rounded border small text-muted m-0" th:text="${ticket.accionesCorrectivas}"></p>
+                    </div>
+                    <div class="mb-3" th:if="${ticket.pruebasPosteriores != null}">
+                        <strong class="text-dark d-block">Pruebas Posteriores Realizadas:</strong>
+                        <p class="bg-light p-2 rounded border small text-muted m-0" th:text="${ticket.pruebasPosteriores}"></p>
+                    </div>
+                    <div class="mb-3" th:if="${ticket.leccionesAprendidas != null}">
+                        <strong class="text-dark d-block">Lecciones Aprendidas Documentadas:</strong>
+                        <p class="bg-light p-2 rounded border small text-muted m-0" th:text="${ticket.leccionesAprendidas}"></p>
+                    </div>
+
+                    <!-- Métricas de Tiempo -->
+                    <div class="row g-2 mt-2 pt-2 border-top">
+                        <div class="col-sm-6">
+                            <div class="card bg-light border-0 p-2 text-center">
+                                <span class="small text-muted text-uppercase fw-bold">Duración de Atención</span>
+                                <h4 class="fw-bold text-primary m-0" th:text="${(ticket.duracionAtencionMinutos != null ? ticket.duracionAtencionMinutos : 0) + ' min'}">60 min</h4>
+                            </div>
+                        </div>
+                        <div class="col-sm-6">
+                            <div class="card bg-light border-0 p-2 text-center">
+                                <span class="small text-muted text-uppercase fw-bold">Duración de Interrupción</span>
+                                <h4 class="fw-bold text-danger m-0" th:text="${(ticket.duracionInterrupcionMinutos != null ? ticket.duracionInterrupcionMinutos : 0) + ' min'}">65 min</h4>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Encuesta de Satisfacción al cerrar el ticket (Puntos 6.13 y 6.16) -->
+            <div th:if="${ticket.estadoNombre == 'Cerrado'}" id="bloqueEncuesta" class="card shadow-sm border-0 mb-4 rounded-3 border-start border-warning border-4">
+                <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
+                    <h5 class="fw-bold m-0 text-dark">
+                        <i class="bi bi-star-fill text-warning me-2"></i>Encuesta de Satisfacción
+                    </h5>
+                    <a th:href="@{'/tickets/' + ${ticket.id} + '/encuesta'}" class="btn btn-outline-secondary btn-sm">
+                        <i class="bi bi-box-arrow-up-right me-1"></i> Pantalla dedicada
+                    </a>
+                </div>
+                <div class="card-body p-4" id="contenidoEncuesta">
+
+                    <!-- Resultado ya registrado (no permite volver a responder) -->
+                    <div th:if="${encuesta != null}" id="resultadoEncuestaServidor">
+                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                            <div class="fs-4 text-warning" aria-label="Calificación registrada">
+                                <i th:each="i : ${#numbers.sequence(1, 5)}"
+                                   th:class="${i <= encuesta.estrellas ? 'bi bi-star-fill me-1' : 'bi bi-star text-secondary me-1'}"></i>
+                                <span class="fs-6 fw-bold text-dark ms-1" th:text="${encuesta.estrellas + ' / 5 estrellas'}">5 / 5 estrellas</span>
+                            </div>
+                            <span class="badge bg-success">
+                                <i class="bi bi-check-circle-fill me-1"></i> Calificación registrada
+                            </span>
+                        </div>
+                        <p class="small text-muted mb-2" th:text="'Enviada el ' + ${#temporals.format(encuesta.fecha, 'dd/MM/yyyy HH:mm')}">Fecha</p>
+                        <div th:if="${encuesta.comentario != null and !#strings.isEmpty(encuesta.comentario)}"
+                             class="bg-light border rounded p-3 small text-dark" th:text="${encuesta.comentario}"></div>
+                        <p th:if="${encuesta.comentario == null or #strings.isEmpty(encuesta.comentario)}"
+                           class="small text-muted fst-italic mb-0">Sin comentario adicional.</p>
+                    </div>
+
+                    <!-- Formulario interactivo para cliente titular cuando aún no califica -->
+                    <form th:if="${encuesta == null and !esAdmin and ticket.encuestaHabilitada}"
+                          th:action="@{'/tickets/' + ${ticket.id} + '/encuesta'}"
+                          method="post"
+                          id="formEncuestaInline">
+                        <p class="small text-muted mb-3">
+                            Tu ticket ha sido cerrado. Califica de 1 a 5 estrellas la atención recibida (una sola vez por ticket).
+                        </p>
+                        <input type="hidden" name="estrellas" id="inputEstrellasInline" value="">
+
+                        <div class="mb-3">
+                            <div id="selectorEstrellasInline" class="d-inline-flex align-items-center" role="radiogroup" aria-label="Calificación de 1 a 5 estrellas">
+                                <button type="button" class="estrella-selector-btn" data-valor="1" aria-label="1 estrella"><i class="bi bi-star-fill"></i></button>
+                                <button type="button" class="estrella-selector-btn" data-valor="2" aria-label="2 estrellas"><i class="bi bi-star-fill"></i></button>
+                                <button type="button" class="estrella-selector-btn" data-valor="3" aria-label="3 estrellas"><i class="bi bi-star-fill"></i></button>
+                                <button type="button" class="estrella-selector-btn" data-valor="4" aria-label="4 estrellas"><i class="bi bi-star-fill"></i></button>
+                                <button type="button" class="estrella-selector-btn" data-valor="5" aria-label="5 estrellas"><i class="bi bi-star-fill"></i></button>
+                            </div>
+                            <span id="etiquetaEstrellasInline" class="small fw-semibold text-muted ms-2">Selecciona una calificación</span>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="comentarioEncuestaInline" class="form-label small fw-semibold">Comentario (opcional)</label>
+                            <textarea id="comentarioEncuestaInline" name="comentario" class="form-control form-control-sm" rows="2" maxlength="1000"
+                                      placeholder="Escribe observaciones sobre el tiempo de respuesta o la solución..."></textarea>
+                        </div>
+
+                        <div id="alertaEncuestaInline" class="alert alert-danger small d-none"></div>
+
+                        <button type="submit" id="btnEnviarEncuestaInline" class="btn btn-warning btn-sm fw-bold text-dark px-3">
+                            <i class="bi bi-send-check-fill me-1"></i> Enviar Calificación
+                        </button>
+                    </form>
+
+                    <!-- Vista de administrador cuando el cliente aún no califica -->
+                    <div th:if="${encuesta == null and esAdmin}" class="text-muted small">
+                        <i class="bi bi-hourglass-split me-1"></i>
+                        El cliente titular aún no ha registrado su calificación para este ticket.
+                    </div>
+                </div>
+            </div>
+
+            <!-- Evidencias y Archivos Adjuntos (Puntos 6.7, 6.8 y 6.15) -->
+            <div class="card card-fesa mb-4">
+                <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
+                    <h5 class="fw-bold m-0 text-dark">
+                        <i class="bi bi-paperclip text-primary me-2"></i>Evidencias y Archivos Adjuntos
+                    </h5>
+                    <span class="badge bg-secondary" id="contadorAdjuntos"
+                          th:text="${adjuntos != null ? #lists.size(adjuntos) + ' archivo(s)' : '0 archivo(s)'}">0 archivo(s)</span>
+                </div>
+                <div class="card-body p-4">
+                    <div id="alertaAdjunto" class="alert alert-danger small d-none"></div>
+
+                    <form th:if="${ticket.estadoNombre != 'Cerrado'}"
+                          id="formSubirAdjunto"
+                          th:action="@{'/tickets/' + ${ticket.id} + '/adjuntos'}"
+                          method="post"
+                          enctype="multipart/form-data"
+                          class="mb-4">
+                        <div class="row g-2 align-items-center">
+                            <div class="col-sm-8">
+                                <input type="file" name="archivo" id="inputArchivoAdjunto" class="form-control form-control-sm"
+                                       accept=".jpg,.jpeg,.png,.gif,.webp,.pdf,.txt,.cfg,.conf,.log" required>
+                                <div class="form-text">Máximo 5 MB. Formatos: JPG, PNG, WEBP, GIF, PDF o texto de configuración (.txt, .cfg, .log).</div>
+                            </div>
+                            <div class="col-sm-4 d-grid">
+                                <button type="submit" id="btnSubirAdjunto" class="btn btn-outline-primary btn-sm fw-semibold">
+                                    <i class="bi bi-cloud-arrow-up-fill me-1"></i> Subir Evidencia
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Vista previa local antes de subir (Punto 6.15) -->
+                        <div id="vistaPreviaLocalAdjunto" class="mt-3 p-2 border rounded bg-light d-none">
+                            <div class="d-flex align-items-center gap-3">
+                                <img id="imgPreviaLocalAdjunto" src="" alt="Vista previa local" class="rounded border d-none" style="max-height: 84px; max-width: 120px; object-fit: cover;">
+                                <div id="iconoPreviaLocalAdjunto" class="d-none align-items-center justify-content-center bg-white border rounded" style="width: 56px; height: 56px;">
+                                    <i class="bi bi-file-earmark-text-fill text-secondary fs-3"></i>
+                                </div>
+                                <div class="flex-grow-1 overflow-hidden">
+                                    <div class="small fw-semibold text-truncate" id="nombrePreviaLocalAdjunto"></div>
+                                    <div class="text-muted" style="font-size: 0.75rem;" id="detallePreviaLocalAdjunto"></div>
+                                </div>
+                                <button type="button" id="btnLimpiarPreviaAdjunto" class="btn btn-sm btn-outline-secondary" title="Quitar selección">
+                                    <i class="bi bi-x-lg"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+
+                    <!-- Galería de adjuntos (actualizada sin recargar página) -->
+                    <div id="galeriaAdjuntos">
+                        <div th:if="${adjuntos == null or #lists.isEmpty(adjuntos)}" class="text-muted small text-center py-2">
+                            Aún no se han adjuntado capturas, documentos PDF ni archivos de configuración a este ticket.
+                        </div>
+
+                        <div th:if="${adjuntos != null and !#lists.isEmpty(adjuntos)}" class="row g-3">
+                            <div class="col-md-6" th:each="adj : ${adjuntos}">
+                                <div class="border rounded p-2 bg-light d-flex align-items-center gap-3">
+                                    <div th:if="${adj.esImagen}">
+                                        <img th:src="@{${adj.urlVistaPrevia}}" alt="Vista previa"
+                                             class="rounded border adjunto-thumb"
+                                             th:attr="data-preview-url=${adj.urlVistaPrevia},data-preview-nombre=${adj.nombre},data-download-url=${adj.urlDescarga}"
+                                             onclick="abrirVistaPreviaImagen(this.dataset.previewUrl, this.dataset.previewNombre, this.dataset.downloadUrl)">
+                                    </div>
+                                    <div th:if="${!adj.esImagen}" class="d-flex align-items-center justify-content-center bg-white border rounded"
+                                         style="width: 60px; height: 60px;">
+                                        <i class="bi bi-file-earmark-pdf-fill text-danger fs-3" th:if="${adj.tipo == 'application/pdf'}"></i>
+                                        <i class="bi bi-file-earmark-text-fill text-secondary fs-3" th:if="${adj.tipo != 'application/pdf'}"></i>
+                                    </div>
+                                    <div class="flex-grow-1 overflow-hidden">
+                                        <div class="fw-semibold small text-truncate" th:text="${adj.nombre}" th:title="${adj.nombre}">captura.png</div>
+                                        <div class="text-muted" style="font-size: 0.75rem;">
+                                            <span th:text="${adj.tamanoFormateado}">120 KB</span> ·
+                                            <span th:text="${adj.subidoPor}">Usuario</span>
+                                        </div>
+                                        <div class="mt-1 d-flex gap-2">
+                                            <a th:href="@{${adj.urlVistaPrevia}}" target="_blank" class="btn btn-link btn-sm p-0 text-decoration-none">Ver</a>
+                                            <a th:href="@{${adj.urlDescarga}}" class="btn btn-link btn-sm p-0 text-decoration-none">Descargar</a>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Hilo de Comentarios sin recargar página (Puntos 6.9, 6.10, 6.15 y 6.16) -->
+            <div class="card card-fesa mb-4">
+                <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
+                    <h5 class="fw-bold m-0 text-dark">
+                        <i class="bi bi-chat-dots-fill text-primary me-2"></i>Hilo de Seguimiento
+                    </h5>
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="badge bg-light text-muted border fw-normal" id="estadoSyncChat">Actualización automática</span>
+                        <button type="button" class="btn btn-outline-secondary btn-sm" onclick="cargarComentarios(false)">
+                            <i class="bi bi-arrow-clockwise me-1"></i> Actualizar
+                        </button>
+                    </div>
+                </div>
+                <div class="card-body p-4">
+                    <div id="contenedorComentarios" class="d-flex flex-column gap-3 mb-4" style="max-height: 380px; overflow-y: auto;">
+                        <div class="text-muted small text-center py-3">Cargando conversación...</div>
+                    </div>
+
+                    <div id="alertaComentario" class="alert alert-danger small d-none"></div>
+
+                    <form th:if="${ticket.estadoNombre != 'Cerrado'}" id="formComentarioChat" class="border-top pt-3">
+                        <div class="mb-2">
+                            <textarea id="textoComentario" class="form-control" rows="2"
+                                      placeholder="Escribe una actualización, resultado de ping/tracert o consulta..." required></textarea>
+                        </div>
+                        <div id="vistaPreviaLocalChat" class="mb-2 d-none align-items-center gap-2 p-2 bg-light border rounded">
+                            <img id="imgPreviaLocalChat" src="" alt="Vista previa chat" class="rounded border d-none" style="max-height: 60px; max-width: 90px; object-fit: cover;">
+                            <span id="nombrePreviaLocalChat" class="small text-truncate flex-grow-1"></span>
+                            <button type="button" id="btnLimpiarPreviaChat" class="btn btn-sm btn-outline-secondary"><i class="bi bi-x"></i></button>
+                        </div>
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                            <div class="flex-grow-1">
+                                <input type="file" id="archivoComentario" class="form-control form-control-sm"
+                                       accept=".jpg,.jpeg,.png,.gif,.webp,.pdf,.txt,.cfg,.conf,.log">
+                            </div>
+                            <button type="submit" id="btnEnviarComentario" class="btn btn-primary btn-sm fw-semibold px-3">
+                                <i class="bi bi-send-fill me-1"></i> Enviar Mensaje
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Historial Cronológico de Estados (Apartado 5.6) -->
+            <div class="card card-fesa overflow-hidden">
+                <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
+                    <h5 class="fw-bold m-0 text-dark">
+                        <i class="bi bi-clock-history text-secondary me-2"></i>Historial de Estados
+                    </h5>
+                    <span class="badge bg-secondary" th:text="${#lists.size(historial) + ' registros'}">3 registros</span>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th class="ps-3">Fecha y Hora</th>
+                                    <th>Estado Anterior</th>
+                                    <th>Estado Nuevo</th>
+                                    <th>Responsable</th>
+                                    <th class="pe-3">Motivo / Detalle</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr th:each="h : ${historial}">
+                                    <td class="ps-3 small text-muted font-monospace" th:text="${#temporals.format(h.fechaHora, 'dd/MM/yyyy HH:mm:ss')}">
+                                        29/11/2026 10:00:00
+                                    </td>
+                                    <td>
+                                        <span class="badge bg-light text-secondary border" th:text="${h.estadoAnterior != null ? h.estadoAnterior : 'Apertura inicial'}">Abierto</span>
+                                    </td>
+                                    <td>
+                                        <span th:replace="~{fragments/layout :: badgeEstado(${h.estadoNuevo})}"></span>
+                                    </td>
+                                    <td class="small fw-semibold" th:text="${h.usuarioNombre}">Laura Mendoza</td>
+                                    <td class="pe-3 small text-muted" th:text="${h.motivo != null ? h.motivo : 'Sin observaciones'}">Apertura</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Columna Derecha: Acciones y Cambio de Estado (Apartado 5.5, 5.10 y 5.11) -->
+        <div class="col-lg-4">
+            <div class="card card-fesa mb-4 sticky-top sidebar-acciones-sticky" style="top: 20px;">
+                <div class="card-header bg-white py-3 border-bottom">
+                    <h5 class="fw-bold m-0 text-dark">
+                        <i class="bi bi-toggles text-primary me-2"></i>Acciones de Ciclo de Vida
+                    </h5>
+                </div>
+                <div class="card-body p-4">
+
+                    <!-- Caso 1: Ticket Cerrado -->
+                    <div th:if="${ticket.estadoNombre == 'Cerrado'}" class="alert alert-secondary m-0 text-center py-4">
+                        <i class="bi bi-check-circle-fill text-success fs-1 d-block mb-2"></i>
+                        <h6 class="fw-bold text-dark">Ticket Cerrado</h6>
+                        <p class="small text-muted m-0">Este ticket ha concluido su ciclo de vida. No admite transiciones posteriores.</p>
+                        <div class="mt-3" th:if="${ticket.encuestaHabilitada}">
+                            <a href="#bloqueEncuesta" class="btn btn-sm btn-warning fw-semibold text-dark"
+                               th:if="${encuesta == null and !esAdmin}">
+                                <i class="bi bi-star-fill me-1"></i> Responder encuesta
+                            </a>
+                            <span class="badge bg-success p-2" th:if="${encuesta != null}">
+                                <i class="bi bi-star-fill me-1"></i> Calificado (<span th:text="${encuesta.estrellas}">5</span>/5)
+                            </span>
+                            <span class="badge bg-secondary p-2" th:if="${encuesta == null and esAdmin}">
+                                Encuesta habilitada
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- Caso 2a: Ticket en Resuelto (Acciones exclusivas del Cliente según 5.11) -->
+                    <div th:if="${ticket.estadoNombre == 'Resuelto' and !esAdmin}" class="d-grid gap-2">
+                        <div class="alert alert-info small mb-3">
+                            <i class="bi bi-info-circle-fill me-1"></i>
+                            El ticket ha sido marcado como <strong>Resuelto</strong> por el soporte técnico. Por favor confirme si la solución funciona.
+                        </div>
+
+                        <!-- Botón Aceptar Solución (5.11) -->
+                        <button type="button" class="btn btn-success fw-bold py-2 shadow-sm" data-bs-toggle="modal" data-bs-target="#modalAceptarSolucion">
+                            <i class="bi bi-check-lg me-1"></i> Aceptar Solución y Cerrar Ticket
+                        </button>
+
+                        <!-- Botón Rechazar Solución (5.11) -->
+                        <button type="button" class="btn btn-outline-danger fw-bold py-2" data-bs-toggle="modal" data-bs-target="#modalRechazarSolucion">
+                            <i class="bi bi-x-lg me-1"></i> Rechazar Solución (Reabrir a En proceso)
+                        </button>
+                    </div>
+
+                    <!-- Caso 2b: Ticket en Resuelto visto por Administrador -->
+                    <div th:if="${ticket.estadoNombre == 'Resuelto' and esAdmin}" class="alert alert-info m-0 small">
+                        <i class="bi bi-hourglass-split me-1"></i>
+                        El ticket está en estado <strong>Resuelto</strong>. En espera de que el cliente titular acepte o rechace la solución.
+                    </div>
+
+                    <!-- Caso 3a: Cambio de Estado por Administrador (Apartado 5.5 y 5.10) -->
+                    <div th:if="${esAdmin and ticket.estadoNombre != 'Cerrado' and ticket.estadoNombre != 'Resuelto'}">
+                        <label class="form-label fw-bold small text-uppercase text-muted">Siguiente Transición Permitida</label>
+                        <p class="small text-muted mb-3">Seleccione el nuevo estado de acuerdo con la tabla de transiciones:</p>
+
+                        <div class="d-grid gap-2">
+                            <button th:each="dest : ${ticket.transicionesPermitidas}"
+                                    type="button"
+                                    class="btn btn-outline-primary text-start fw-semibold py-2 d-flex justify-content-between align-items-center"
+                                    th:data-estado="${dest}"
+                                    onclick="prepararCambioEstado(this.getAttribute('data-estado'))">
+                                <span><i class="bi bi-arrow-right-circle-fill me-2"></i> Pasar a <strong th:text="${dest}"></strong></span>
+                                <i class="bi bi-chevron-right small text-muted"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Caso 3b: Ticket en atención visto por Cliente -->
+                    <div th:if="${!esAdmin and ticket.estadoNombre != 'Cerrado' and ticket.estadoNombre != 'Resuelto'}" class="alert alert-light border m-0 small text-muted">
+                        <i class="bi bi-tools me-1 text-primary"></i>
+                        Tu ticket está siendo atendido por el equipo técnico. Podrás aceptar o rechazar la solución cuando pase a estado <strong>Resuelto</strong>.
+                    </div>
+
+                </div>
+            </div>
+        </div>
+    </div>
+
+</main>
+
+<footer th:replace="~{fragments/layout :: footerSinJs}"></footer>
+
+<!-- Modal Vista Previa de Imagen (Punto 6.15) -->
+<div class="modal fade" id="modalVistaPreviaImagen" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header">
+                <h6 class="modal-title fw-bold text-truncate" id="tituloVistaPreviaImagen">Vista previa</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body text-center bg-dark p-3">
+                <img id="imgModalVistaPrevia" src="" alt="Imagen adjunta" class="img-fluid rounded" style="max-height: 70vh;">
+            </div>
+            <div class="modal-footer bg-light">
+                <a id="linkDescargarModalPrevia" href="#" class="btn btn-primary btn-sm">
+                    <i class="bi bi-download me-1"></i> Descargar
+                </a>
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cerrar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Emergente para Cambio de Estado (con motivo obligatorio en pausa y campos de resolución) -->
+<div class="modal fade" id="modalCambioEstado" tabindex="-1" aria-labelledby="modalCambioEstadoLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title fw-bold" id="modalCambioEstadoLabel">
+                    <i class="bi bi-arrow-left-right me-2"></i>Cambiar Estado del Ticket
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <form th:action="@{'/tickets/' + ${ticket.id} + '/cambiar-estado'}" method="post" id="formModalEstado">
+                <input type="hidden" name="nuevoEstado" id="modalNuevoEstado">
+                <div class="modal-body p-4">
+                    <p class="mb-3">
+                        Se cambiará el estado de <span class="badge bg-secondary" th:text="${ticket.estadoNombre}">Actual</span> a <span class="badge bg-primary" id="badgeModalDestino">Nuevo</span>.
+                    </p>
+
+                    <!-- Sección: Motivo de Pausa (Apartado 5.5 y 5.10) -->
+                    <div id="seccionPausa" class="d-none">
+                        <div class="alert alert-warning small">
+                            <i class="bi bi-exclamation-triangle-fill me-1"></i>
+                            <strong>Atención:</strong> Para cambiar el estado a <em>En pausa</em>, el motivo es estrictamente obligatorio.
+                        </div>
+                        <div class="mb-3">
+                            <label for="motivoPausa" class="form-label fw-bold">Motivo de la Pausa <span class="text-danger">*</span></label>
+                            <textarea id="motivoPausa" name="motivo" class="form-control" rows="3" placeholder="Indique la justificación (ej. esperando refacción, pruebas de enlace por proveedor, etc.)..."></textarea>
+                        </div>
+                    </div>
+
+                    <!-- Sección: Campos de Resolución (Apartado 5.7) -->
+                    <div id="seccionResuelto" class="d-none">
+                        <div class="alert alert-info small">
+                            <i class="bi bi-info-circle-fill me-1"></i>
+                            <strong>Apartado 5.7:</strong> Debe documentar la causa raíz, acciones y pruebas para resolver.
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Causa Raíz <span class="text-danger">*</span></label>
+                            <textarea name="causaRaiz" id="modalCausaRaiz" class="form-control" rows="2" placeholder="Causa origen de la falla..."></textarea>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Acciones Correctivas <span class="text-danger">*</span></label>
+                            <textarea name="accionesCorrectivas" id="modalAcciones" class="form-control" rows="2" placeholder="Acciones realizadas para solucionar..."></textarea>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">Pruebas Posteriores <span class="text-danger">*</span></label>
+                            <textarea name="pruebasPosteriores" id="modalPruebas" class="form-control" rows="2" placeholder="Pruebas de verificación de conectividad..."></textarea>
+                        </div>
+                    </div>
+
+                    <!-- Observaciones generales para otros estados -->
+                    <div id="seccionGeneral" class="mb-3">
+                        <label for="motivoGeneral" class="form-label fw-semibold">Observaciones / Motivo (opcional)</label>
+                        <input type="text" id="motivoGeneral" name="motivoGeneral" class="form-control" placeholder="Comentarios del cambio de estado...">
+                    </div>
+                </div>
+                <div class="modal-footer border-top bg-light">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-primary fw-semibold" id="btnConfirmarCambio">
+                        <i class="bi bi-check-circle-fill me-1"></i> Confirmar Cambio
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Aceptar Solución (Resuelto -> Cerrado) -->
+<div class="modal fade" id="modalAceptarSolucion" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-success text-white">
+                <h5 class="modal-title fw-bold"><i class="bi bi-check2-circle me-2"></i>Confirmar y Cerrar Solución</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <form th:action="@{'/tickets/' + ${ticket.id} + '/aceptar-solucion'}" method="post">
+                <div class="modal-body p-4">
+                    <p class="text-muted small">
+                        Al aceptar la solución, el ticket pasará al estado definitivo <strong>Cerrado</strong> y se habilitará la encuesta de satisfacción.
+                    </p>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Lecciones Aprendidas / Comentarios de Cierre <span class="text-danger">*</span></label>
+                        <textarea name="leccionesAprendidas" class="form-control" rows="3" required placeholder="Escriba las lecciones aprendidas o retroalimentación sobre la atención recibida..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-success fw-bold">
+                        <i class="bi bi-check-lg me-1"></i> Confirmar Cierre Definitivo
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Rechazar Solución (Resuelto -> En proceso) -->
+<div class="modal fade" id="modalRechazarSolucion" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-danger text-white">
+                <h5 class="modal-title fw-bold"><i class="bi bi-arrow-counterclockwise me-2"></i>Rechazar Solución y Reabrir</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <form th:action="@{'/tickets/' + ${ticket.id} + '/rechazar-solucion'}" method="post">
+                <div class="modal-body p-4">
+                    <div class="alert alert-danger small">
+                        <i class="bi bi-exclamation-octagon-fill me-1"></i>
+                        El ticket regresará a estado <strong>En proceso</strong> para que el administrador reevalúe la falla.
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Motivo del Rechazo de la Solución <span class="text-danger">*</span></label>
+                        <textarea name="motivo" class="form-control" rows="3" required placeholder="Explique detalladamente por qué la solución no fue satisfactoria o qué persiste fallando..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn btn-danger fw-bold">
+                        <i class="bi bi-send-exclamation-fill me-1"></i> Enviar Rechazo a Soporte
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+function prepararCambioEstado(nuevoEstado) {
+    document.getElementById('modalNuevoEstado').value = nuevoEstado;
+    document.getElementById('badgeModalDestino').innerText = nuevoEstado;
+
+    const seccionPausa = document.getElementById('seccionPausa');
+    const motivoPausa = document.getElementById('motivoPausa');
+    const seccionResuelto = document.getElementById('seccionResuelto');
+    const causaRaiz = document.getElementById('modalCausaRaiz');
+    const acciones = document.getElementById('modalAcciones');
+    const pruebas = document.getElementById('modalPruebas');
+    const seccionGeneral = document.getElementById('seccionGeneral');
+
+    seccionPausa.classList.add('d-none');
+    motivoPausa.required = false;
+    motivoPausa.value = '';
+
+    seccionResuelto.classList.add('d-none');
+    causaRaiz.required = false;
+    acciones.required = false;
+    pruebas.required = false;
+
+    seccionGeneral.classList.remove('d-none');
+
+    if (nuevoEstado === 'En pausa') {
+        seccionPausa.classList.remove('d-none');
+        motivoPausa.required = true;
+        seccionGeneral.classList.add('d-none');
+    } else if (nuevoEstado === 'Resuelto') {
+        seccionResuelto.classList.remove('d-none');
+        causaRaiz.required = true;
+        acciones.required = true;
+        pruebas.required = true;
+        seccionGeneral.classList.add('d-none');
+    }
+
+    const modal = new bootstrap.Modal(document.getElementById('modalCambioEstado'));
+    modal.show();
+}
+
+function abrirVistaPreviaImagen(urlVista, nombre, urlDescarga) {
+    const img = document.getElementById('imgModalVistaPrevia');
+    const titulo = document.getElementById('tituloVistaPreviaImagen');
+    const link = document.getElementById('linkDescargarModalPrevia');
+    img.src = urlVista;
+    titulo.textContent = nombre || 'Vista previa';
+    link.href = urlDescarga || urlVista;
+    new bootstrap.Modal(document.getElementById('modalVistaPreviaImagen')).show();
+}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script th:inline="javascript">
+    const TICKET_ID = /*[[${ticket.id}]]*/ 0;
+    let estadoActualTicket = /*[[${ticket.estadoNombre}]]*/ '';
+    let ultimoComentarioId = null;
+    let cargaInicialComentariosCompleta = false;
+    let totalComentariosConocido = -1;
+    let urlObjetoPreviaAdjunto = null;
+    let urlObjetoPreviaChat = null;
+
+    function obtenerCookieCsrf(nombre) {
+        const valor = `; ${document.cookie}`;
+        const partes = valor.split(`; ${nombre}=`);
+        if (partes.length === 2) return decodeURIComponent(partes.pop().split(';').shift());
+        return '';
+    }
+
+    function escaparHtml(texto) {
+        const div = document.createElement('div');
+        div.innerText = texto == null ? '' : String(texto);
+        return div.innerHTML;
+    }
+
+    function formatearBytes(bytes) {
+        if (bytes < 1024) return bytes + ' B';
+        const kb = bytes / 1024;
+        if (kb < 1024) return kb.toFixed(1) + ' KB';
+        return (kb / 1024).toFixed(2) + ' MB';
+    }
+
+    function claseBadgeEstado(nombreEstado) {
+        switch (nombreEstado) {
+            case 'Abierto': return 'badge-estado badge-estado-lg badge-estado-abierto';
+            case 'Registrado': return 'badge-estado badge-estado-lg badge-estado-registrado';
+            case 'En proceso': return 'badge-estado badge-estado-lg badge-estado-proceso';
+            case 'En pausa': return 'badge-estado badge-estado-lg badge-estado-pausa';
+            case 'Resuelto': return 'badge-estado badge-estado-lg badge-estado-resuelto';
+            case 'Cerrado': return 'badge-estado badge-estado-lg badge-estado-cerrado';
+            default: return 'badge-estado badge-estado-lg badge-estado-pausa';
+        }
+    }
+
+    /**
+     * Aviso visual en pantalla mediante Bootstrap Toast (Punto 6.16).
+     */
+    function mostrarAviso(titulo, mensaje, tipo = 'primary', conBotonRecarga = false) {
+        const contenedor = document.getElementById('contenedorToasts');
+        if (!contenedor) return;
+
+        const estilos = {
+            primary: 'text-bg-primary',
+            success: 'text-bg-success',
+            info: 'text-bg-info',
+            warning: 'text-bg-warning',
+            danger: 'text-bg-danger'
+        };
+        const claseHeader = estilos[tipo] || estilos.primary;
+        const botonRecarga = conBotonRecarga
+            ? '<div class="mt-2 pt-2 border-top"><button type="button" class="btn btn-sm btn-outline-primary" onclick="window.location.reload()">Actualizar pantalla</button></div>'
+            : '';
+
+        const toastEl = document.createElement('div');
+        toastEl.className = 'toast border-0 shadow';
+        toastEl.setAttribute('role', 'status');
+        toastEl.setAttribute('aria-live', 'polite');
+        toastEl.setAttribute('aria-atomic', 'true');
+        toastEl.innerHTML = `
+            <div class="toast-header ${claseHeader}">
+                <i class="bi bi-bell-fill me-2"></i>
+                <strong class="me-auto">${escaparHtml(titulo)}</strong>
+                <small>Ahora</small>
+                <button type="button" class="btn-close btn-close-white ms-2" data-bs-dismiss="toast" aria-label="Cerrar"></button>
+            </div>
+            <div class="toast-body bg-white text-dark">
+                ${escaparHtml(mensaje)}
+                ${botonRecarga}
+            </div>
+        `;
+        contenedor.appendChild(toastEl);
+        const toast = new bootstrap.Toast(toastEl, { delay: conBotonRecarga ? 8000 : 5000 });
+        toastEl.addEventListener('hidden.bs.toast', () => toastEl.remove());
+        toast.show();
+    }
+
+    // ---------- Adjuntos con vista previa local y subida por fetch (Punto 6.15) ----------
+
+    function limpiarPreviaAdjunto() {
+        const input = document.getElementById('inputArchivoAdjunto');
+        const caja = document.getElementById('vistaPreviaLocalAdjunto');
+        const img = document.getElementById('imgPreviaLocalAdjunto');
+        const icono = document.getElementById('iconoPreviaLocalAdjunto');
+        if (urlObjetoPreviaAdjunto) {
+            URL.revokeObjectURL(urlObjetoPreviaAdjunto);
+            urlObjetoPreviaAdjunto = null;
+        }
+        if (input) input.value = '';
+        if (img) {
+            img.src = '';
+            img.classList.add('d-none');
+        }
+        if (icono) icono.classList.add('d-none');
+        if (caja) caja.classList.add('d-none');
+    }
+
+    async function cargarAdjuntos() {
+        const galeria = document.getElementById('galeriaAdjuntos');
+        const contador = document.getElementById('contadorAdjuntos');
+        if (!galeria || !TICKET_ID) return;
+
+        try {
+            const resp = await fetch(`/api/v1/tickets/${TICKET_ID}/adjuntos`);
+            if (!resp.ok) throw new Error('No se pudieron actualizar los archivos adjuntos.');
+            const lista = await resp.json();
+
+            if (contador) {
+                contador.textContent = `${lista.length} archivo(s)`;
+            }
+
+            if (lista.length === 0) {
+                galeria.innerHTML = '<div class="text-muted small text-center py-2">Aún no se han adjuntado capturas, documentos PDF ni archivos de configuración a este ticket.</div>';
+                return;
+            }
+
+            const tarjetas = lista.map(adj => {
+                const media = adj.esImagen
+                    ? `<img src="${adj.urlVistaPrevia}" alt="Vista previa" class="rounded border adjunto-thumb" onclick="abrirVistaPreviaImagen('${adj.urlVistaPrevia}', '${escaparHtml(adj.nombre).replace(/'/g, "\\'")}', '${adj.urlDescarga}')">`
+                    : `<div class="d-flex align-items-center justify-content-center bg-white border rounded" style="width: 60px; height: 60px;">
+                           <i class="bi ${adj.tipo === 'application/pdf' ? 'bi-file-earmark-pdf-fill text-danger' : 'bi-file-earmark-text-fill text-secondary'} fs-3"></i>
+                       </div>`;
+
+                return `
+                    <div class="col-md-6">
+                        <div class="border rounded p-2 bg-light d-flex align-items-center gap-3">
+                            <div>${media}</div>
+                            <div class="flex-grow-1 overflow-hidden">
+                                <div class="fw-semibold small text-truncate" title="${escaparHtml(adj.nombre)}">${escaparHtml(adj.nombre)}</div>
+                                <div class="text-muted" style="font-size: 0.75rem;">
+                                    ${escaparHtml(adj.tamanoFormateado)} · ${escaparHtml(adj.subidoPor)}
+                                </div>
+                                <div class="mt-1 d-flex gap-2">
+                                    <a href="${adj.urlVistaPrevia}" target="_blank" class="btn btn-link btn-sm p-0 text-decoration-none">Ver</a>
+                                    <a href="${adj.urlDescarga}" class="btn btn-link btn-sm p-0 text-decoration-none">Descargar</a>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            galeria.innerHTML = `<div class="row g-3">${tarjetas}</div>`;
+        } catch (err) {
+            console.error(err);
+        }
+    }
+
+    // ---------- Chat automático sin recargar página (Puntos 6.15 y 6.16) ----------
+
+    function limpiarPreviaChat() {
+        const input = document.getElementById('archivoComentario');
+        const caja = document.getElementById('vistaPreviaLocalChat');
+        const img = document.getElementById('imgPreviaLocalChat');
+        if (urlObjetoPreviaChat) {
+            URL.revokeObjectURL(urlObjetoPreviaChat);
+            urlObjetoPreviaChat = null;
+        }
+        if (input) input.value = '';
+        if (img) {
+            img.src = '';
+            img.classList.add('d-none');
+        }
+        if (caja) {
+            caja.classList.add('d-none');
+            caja.classList.remove('d-flex');
+        }
+    }
+
+    async function cargarComentarios(esPolling = false, notificarNuevo = true) {
+        const contenedor = document.getElementById('contenedorComentarios');
+        if (!contenedor || !TICKET_ID) return;
+
+        try {
+            const resp = await fetch(`/api/v1/tickets/${TICKET_ID}/comentarios`);
+            if (!resp.ok) throw new Error('No se pudieron cargar los comentarios.');
+            const lista = await resp.json();
+
+            const nuevoUltimoId = lista.length > 0 ? lista[lista.length - 1].id : null;
+            const hayCambios = lista.length !== totalComentariosConocido || nuevoUltimoId !== ultimoComentarioId;
+
+            if (esPolling && !hayCambios) {
+                return;
+            }
+
+            if (cargaInicialComentariosCompleta && notificarNuevo && nuevoUltimoId !== null
+                    && (ultimoComentarioId === null || nuevoUltimoId > ultimoComentarioId)) {
+                const ultimo = lista[lista.length - 1];
+                const extracto = ultimo.texto && ultimo.texto.length > 70
+                    ? ultimo.texto.substring(0, 70) + '...'
+                    : (ultimo.texto || 'Nuevo mensaje');
+                mostrarAviso('Nuevo comentario', `${ultimo.usuarioNombre}: ${extracto}`, 'primary');
+            }
+
+            ultimoComentarioId = nuevoUltimoId;
+            totalComentariosConocido = lista.length;
+            cargaInicialComentariosCompleta = true;
+
+            if (lista.length === 0) {
+                contenedor.innerHTML = '<div class="text-muted small text-center py-3">Aún no hay mensajes en este ticket. Inicia la conversación abajo.</div>';
+                return;
+            }
+
+            contenedor.innerHTML = lista.map(c => {
+                const esAdmin = c.usuarioRol === 'ADMIN';
+                const badgeRol = esAdmin
+                    ? '<span class="badge bg-primary ms-1">Soporte</span>'
+                    : '<span class="badge bg-secondary ms-1">Cliente</span>';
+                const fondo = esAdmin ? 'bg-primary-subtle border-primary-subtle' : 'bg-light';
+                const fechaFmt = c.fecha ? c.fecha.replace('T', ' ').substring(0, 19) : '';
+
+                let bloqueAdjunto = '';
+                if (c.adjunto) {
+                    bloqueAdjunto = c.adjunto.esImagen
+                        ? `<div class="mt-2"><img src="${c.adjunto.urlVistaPrevia}" class="rounded border" style="max-height: 140px; cursor: pointer;" onclick="abrirVistaPreviaImagen('${c.adjunto.urlVistaPrevia}', '${escaparHtml(c.adjunto.nombre).replace(/'/g, "\\'")}', '${c.adjunto.urlDescarga}')"></div>`
+                        : `<div class="mt-2"><a href="${c.adjunto.urlDescarga}" class="btn btn-sm btn-outline-dark"><i class="bi bi-paperclip me-1"></i>${escaparHtml(c.adjunto.nombre)} (${escaparHtml(c.adjunto.tamanoFormateado)})</a></div>`;
+                }
+
+                return `
+                    <div class="p-3 rounded border ${fondo}">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span class="fw-bold small">${escaparHtml(c.usuarioNombre)} ${badgeRol}</span>
+                            <span class="text-muted font-monospace" style="font-size: 0.75rem;">${fechaFmt}</span>
+                        </div>
+                        <div class="small text-dark" style="white-space: pre-wrap;">${escaparHtml(c.texto)}</div>
+                        ${bloqueAdjunto}
+                    </div>
+                `;
+            }).join('');
+
+            contenedor.scrollTop = contenedor.scrollHeight;
+        } catch (err) {
+            if (!esPolling) {
+                contenedor.innerHTML = `<div class="text-danger small text-center">${escaparHtml(err.message)}</div>`;
+            }
+        }
+    }
+
+    // ---------- Verificación periódica de cambio de estado (Punto 6.16) ----------
+
+    async function verificarCambioEstado() {
+        if (!TICKET_ID || document.hidden) return;
+        try {
+            const resp = await fetch(`/api/v1/tickets/${TICKET_ID}`);
+            if (!resp.ok) return;
+            const ticket = await resp.json();
+            const nuevoEstado = ticket.estadoNombre || ticket.estado;
+            if (nuevoEstado && estadoActualTicket && nuevoEstado !== estadoActualTicket) {
+                const anterior = estadoActualTicket;
+                estadoActualTicket = nuevoEstado;
+                const badge = document.getElementById('badgeEstadoHeader');
+                if (badge) {
+                    badge.textContent = nuevoEstado;
+                    badge.className = claseBadgeEstado(nuevoEstado);
+                }
+                mostrarAviso(
+                    'Cambio de estado del ticket',
+                    `El estado cambió de "${anterior}" a "${nuevoEstado}".`,
+                    'warning',
+                    true
+                );
+            }
+        } catch (err) {
+            // Ignorar fallos transitorios de red en polling
+        }
+    }
+
+    // ---------- Encuesta de satisfacción inline por fetch (Punto 6.16) ----------
+
+    function inicializarEncuestaInline() {
+        const form = document.getElementById('formEncuestaInline');
+        if (!form) return;
+
+        const textos = {
+            1: '1 estrella — Muy insatisfecho',
+            2: '2 estrellas — Insatisfecho',
+            3: '3 estrellas — Aceptable',
+            4: '4 estrellas — Satisfecho',
+            5: '5 estrellas — Excelente atención'
+        };
+        const botones = document.querySelectorAll('#selectorEstrellasInline .estrella-selector-btn');
+        const input = document.getElementById('inputEstrellasInline');
+        const etiqueta = document.getElementById('etiquetaEstrellasInline');
+        const alerta = document.getElementById('alertaEncuestaInline');
+        const btnEnviar = document.getElementById('btnEnviarEncuestaInline');
+        let seleccion = 0;
+
+        function pintar(hasta) {
+            botones.forEach(btn => {
+                const v = Number(btn.getAttribute('data-valor'));
+                btn.classList.toggle('activa', v <= hasta);
+            });
+        }
+
+        botones.forEach(btn => {
+            const valor = Number(btn.getAttribute('data-valor'));
+            btn.addEventListener('mouseenter', () => pintar(valor));
+            btn.addEventListener('mouseleave', () => pintar(seleccion));
+            btn.addEventListener('click', () => {
+                seleccion = valor;
+                input.value = valor;
+                etiqueta.textContent = textos[valor];
+                pintar(seleccion);
+                alerta.classList.add('d-none');
+            });
+        });
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            alerta.classList.add('d-none');
+
+            if (!input.value) {
+                alerta.textContent = 'Por favor selecciona una calificación entre 1 y 5 estrellas.';
+                alerta.classList.remove('d-none');
+                return;
+            }
+
+            btnEnviar.disabled = true;
+            const textoOriginal = btnEnviar.innerHTML;
+            btnEnviar.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Enviando...';
+
+            try {
+                const comentario = document.getElementById('comentarioEncuestaInline').value;
+                const resp = await fetch(`/api/v1/tickets/${TICKET_ID}/encuesta`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-XSRF-TOKEN': obtenerCookieCsrf('XSRF-TOKEN')
+                    },
+                    body: JSON.stringify({
+                        estrellas: Number(input.value),
+                        comentario: comentario && comentario.trim() ? comentario.trim() : null
+                    })
+                });
+
+                const data = await resp.json().catch(() => ({}));
+                if (!resp.ok) {
+                    throw new Error(data.mensaje || 'No se pudo registrar la encuesta.');
+                }
+
+                // Reemplazar formulario por resultado definitivo (una sola respuesta por ticket)
+                let estrellasHtml = '';
+                for (let i = 1; i <= 5; i++) {
+                    estrellasHtml += `<i class="bi ${i <= data.estrellas ? 'bi-star-fill' : 'bi-star text-secondary'} me-1"></i>`;
+                }
+                const comentarioHtml = data.comentario
+                    ? `<div class="bg-light border rounded p-3 small text-dark">${escaparHtml(data.comentario)}</div>`
+                    : `<p class="small text-muted fst-italic mb-0">Sin comentario adicional.</p>`;
+
+                const contenido = document.getElementById('contenidoEncuesta');
+                if (contenido) {
+                    contenido.innerHTML = `
+                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                            <div class="fs-4 text-warning">
+                                ${estrellasHtml}
+                                <span class="fs-6 fw-bold text-dark ms-1">${data.estrellas} / 5 estrellas</span>
+                            </div>
+                            <span class="badge bg-success"><i class="bi bi-check-circle-fill me-1"></i> Calificación registrada</span>
+                        </div>
+                        <p class="small text-muted mb-2">Registrada hace un momento.</p>
+                        ${comentarioHtml}
+                    `;
+                }
+                mostrarAviso('Encuesta registrada', `Gracias por calificar la atención con ${data.estrellas} estrella(s).`, 'success');
+            } catch (err) {
+                alerta.textContent = err.message;
+                alerta.classList.remove('d-none');
+                btnEnviar.disabled = false;
+                btnEnviar.innerHTML = textoOriginal;
+            }
+        });
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        cargarComentarios(false, false);
+        inicializarEncuestaInline();
+
+        // Mostrar toast si llegó mensaje flash del servidor (ej. cambio de estado o cierre)
+        const flashOk = document.getElementById('flashMensajeServidor');
+        if (flashOk) {
+            mostrarAviso('Actualización', flashOk.innerText.trim(), 'success');
+        }
+
+        // Vista previa local del adjunto principal (Punto 6.15)
+        const inputAdj = document.getElementById('inputArchivoAdjunto');
+        const btnLimpiarAdj = document.getElementById('btnLimpiarPreviaAdjunto');
+        if (btnLimpiarAdj) btnLimpiarAdj.addEventListener('click', limpiarPreviaAdjunto);
+
+        if (inputAdj) {
+            inputAdj.addEventListener('change', () => {
+                const alerta = document.getElementById('alertaAdjunto');
+                alerta.classList.add('d-none');
+                if (urlObjetoPreviaAdjunto) {
+                    URL.revokeObjectURL(urlObjetoPreviaAdjunto);
+                    urlObjetoPreviaAdjunto = null;
+                }
+                const archivo = inputAdj.files[0];
+                const caja = document.getElementById('vistaPreviaLocalAdjunto');
+                const img = document.getElementById('imgPreviaLocalAdjunto');
+                const icono = document.getElementById('iconoPreviaLocalAdjunto');
+                const nombre = document.getElementById('nombrePreviaLocalAdjunto');
+                const detalle = document.getElementById('detallePreviaLocalAdjunto');
+
+                if (!archivo) {
+                    caja.classList.add('d-none');
+                    return;
+                }
+
+                if (archivo.size > 5 * 1024 * 1024) {
+                    alerta.textContent = 'El archivo supera el límite máximo permitido de 5 MB.';
+                    alerta.classList.remove('d-none');
+                    limpiarPreviaAdjunto();
+                    return;
+                }
+
+                nombre.textContent = archivo.name;
+                detalle.textContent = `${formatearBytes(archivo.size)} · Listo para subir`;
+                if (archivo.type && archivo.type.startsWith('image/')) {
+                    urlObjetoPreviaAdjunto = URL.createObjectURL(archivo);
+                    img.src = urlObjetoPreviaAdjunto;
+                    img.classList.remove('d-none');
+                    icono.classList.add('d-none');
+                } else {
+                    img.classList.add('d-none');
+                    icono.classList.remove('d-none');
+                    icono.classList.add('d-flex');
+                }
+                caja.classList.remove('d-none');
+            });
+        }
+
+        // Subida de adjuntos sin recargar página vía fetch (Punto 6.15)
+        const formAdj = document.getElementById('formSubirAdjunto');
+        if (formAdj) {
+            formAdj.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const alerta = document.getElementById('alertaAdjunto');
+                const btn = document.getElementById('btnSubirAdjunto');
+                alerta.classList.add('d-none');
+
+                if (!inputAdj || !inputAdj.files.length) {
+                    alerta.textContent = 'Selecciona un archivo antes de subirlo.';
+                    alerta.classList.remove('d-none');
+                    return;
+                }
+
+                const textoOriginal = btn.innerHTML;
+                btn.disabled = true;
+                btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Subiendo...';
+
+                try {
+                    const formData = new FormData();
+                    formData.append('archivo', inputAdj.files[0]);
+
+                    const resp = await fetch(`/api/v1/tickets/${TICKET_ID}/adjuntos`, {
+                        method: 'POST',
+                        headers: {
+                            'X-XSRF-TOKEN': obtenerCookieCsrf('XSRF-TOKEN')
+                        },
+                        body: formData
+                    });
+
+                    const data = await resp.json().catch(() => ({}));
+                    if (!resp.ok) {
+                        throw new Error(data.mensaje || 'No se pudo subir el archivo.');
+                    }
+
+                    limpiarPreviaAdjunto();
+                    await cargarAdjuntos();
+                    mostrarAviso('Evidencia adjuntada', `Se subió "${data.nombre}" correctamente.`, 'success');
+                } catch (err) {
+                    alerta.textContent = err.message;
+                    alerta.classList.remove('d-none');
+                } finally {
+                    btn.disabled = false;
+                    btn.innerHTML = textoOriginal;
+                }
+            });
+        }
+
+        // Vista previa local de adjunto en chat
+        const inputChat = document.getElementById('archivoComentario');
+        const btnLimpiarChat = document.getElementById('btnLimpiarPreviaChat');
+        if (btnLimpiarChat) btnLimpiarChat.addEventListener('click', limpiarPreviaChat);
+
+        if (inputChat) {
+            inputChat.addEventListener('change', () => {
+                if (urlObjetoPreviaChat) {
+                    URL.revokeObjectURL(urlObjetoPreviaChat);
+                    urlObjetoPreviaChat = null;
+                }
+                const archivo = inputChat.files[0];
+                const caja = document.getElementById('vistaPreviaLocalChat');
+                const img = document.getElementById('imgPreviaLocalChat');
+                const nombre = document.getElementById('nombrePreviaLocalChat');
+                if (!archivo) {
+                    caja.classList.add('d-none');
+                    caja.classList.remove('d-flex');
+                    return;
+                }
+                nombre.textContent = `${archivo.name} (${formatearBytes(archivo.size)})`;
+                if (archivo.type && archivo.type.startsWith('image/')) {
+                    urlObjetoPreviaChat = URL.createObjectURL(archivo);
+                    img.src = urlObjetoPreviaChat;
+                    img.classList.remove('d-none');
+                } else {
+                    img.classList.add('d-none');
+                }
+                caja.classList.remove('d-none');
+                caja.classList.add('d-flex');
+            });
+        }
+
+        // Envío de comentario sin recargar página vía fetch (Punto 6.15)
+        const formChat = document.getElementById('formComentarioChat');
+        if (formChat) {
+            formChat.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const alerta = document.getElementById('alertaComentario');
+                const btn = document.getElementById('btnEnviarComentario');
+                const textoInput = document.getElementById('textoComentario');
+                const archivoInput = document.getElementById('archivoComentario');
+
+                alerta.classList.add('d-none');
+                const textoOriginal = btn.innerHTML;
+                btn.disabled = true;
+                btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Enviando...';
+
+                try {
+                    const teniaArchivo = archivoInput && archivoInput.files.length > 0;
+                    const formData = new FormData();
+                    formData.append('texto', textoInput.value);
+                    if (teniaArchivo) {
+                        formData.append('archivo', archivoInput.files[0]);
+                    }
+
+                    const resp = await fetch(`/api/v1/tickets/${TICKET_ID}/comentarios`, {
+                        method: 'POST',
+                        headers: {
+                            'X-XSRF-TOKEN': obtenerCookieCsrf('XSRF-TOKEN')
+                        },
+                        body: formData
+                    });
+
+                    if (!resp.ok) {
+                        const errData = await resp.json().catch(() => ({}));
+                        throw new Error(errData.mensaje || 'No se pudo enviar el comentario.');
+                    }
+
+                    textoInput.value = '';
+                    limpiarPreviaChat();
+                    await cargarComentarios(false, false);
+                    if (teniaArchivo) {
+                        await cargarAdjuntos();
+                    }
+                    mostrarAviso('Mensaje enviado', 'Tu comentario se publicó en el hilo del ticket.', 'success');
+                } catch (err) {
+                    alerta.textContent = err.message;
+                    alerta.classList.remove('d-none');
+                } finally {
+                    btn.disabled = false;
+                    btn.innerHTML = textoOriginal;
+                }
+            });
+        }
+
+        // Estados de carga al enviar formularios de cambio de estado, aceptar o rechazar solución (Punto 7.3)
+        document.querySelectorAll('#formModalEstado, #modalAceptarSolucion form, #modalRechazarSolucion form').forEach(formAccion => {
+            formAccion.addEventListener('submit', () => {
+                const btnSubmit = formAccion.querySelector('button[type="submit"]');
+                if (btnSubmit) {
+                    btnSubmit.disabled = true;
+                    btnSubmit.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Procesando...';
+                }
+            });
+        });
+
+        // Actualización automática periódica de chat y estado (Puntos 6.15 y 6.16)
+        setInterval(() => {
+            if (!document.hidden) {
+                cargarComentarios(true, true);
+                verificarCambioEstado();
+            }
+        }, 5000);
+    });
+</script>
+</body>
+</html>

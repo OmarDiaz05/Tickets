@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+<head th:replace="~{fragments/layout :: head('Mis Tickets')}"></head>
+<body>
+
+<div th:replace="~{fragments/navbar :: navbar}"></div>
+
+<!-- Avisos visuales en pantalla (Punto 7.3) -->
+<div class="toast-container position-fixed bottom-0 end-0 p-3" id="contenedorToastsCliente" style="z-index: 1090;" aria-live="polite" aria-atomic="true"></div>
+
+<main class="container py-4 contenido-principal">
+
+    <!-- Encabezado y acción principal -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2 encabezado-pagina">
+        <div>
+            <h2 class="fw-bold m-0">
+                <i class="bi bi-collection-fill texto-primario-fesa me-2"></i>Mis Tickets Reportados
+            </h2>
+            <p class="text-muted small m-0">Historial y seguimiento en tiempo real de tus solicitudes de soporte técnico.</p>
+        </div>
+        <div class="d-flex gap-2 acciones-header-movil">
+            <button type="button" id="btnRefrescarMisTickets" onclick="recargarMisTicketsFetch()" class="btn btn-outline-primario btn-sm fw-semibold">
+                <i class="bi bi-arrow-repeat me-1"></i> Actualizar
+            </button>
+            <a th:href="@{/tickets/crear}" class="btn btn-primario fw-semibold shadow-sm">
+                <i class="bi bi-plus-circle-fill me-1"></i> Reportar Nueva Falla
+            </a>
+        </div>
+    </div>
+
+    <!-- Mensajes de feedback -->
+    <div th:if="${mensaje}" id="flashMensajeCliente" class="alert alert-success alert-dismissible fade show shadow-sm" role="alert">
+        <i class="bi bi-check-circle-fill me-2"></i>
+        <span th:text="${mensaje}">Operación realizada con éxito</span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+    </div>
+    <div th:if="${error}" class="alert alert-danger alert-dismissible fade show shadow-sm" role="alert">
+        <i class="bi bi-exclamation-triangle-fill me-2"></i>
+        <span th:text="${error}">Error al consultar tickets</span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+    </div>
+
+    <!-- Barra de búsqueda y filtro por estado sin recargar (Punto 7.3) -->
+    <div class="card card-fesa mb-4">
+        <div class="card-body p-3">
+            <div class="row g-2 align-items-center">
+                <div class="col-md-5 col-lg-6">
+                    <div class="input-group input-group-sm">
+                        <span class="input-group-text bg-white border-end-0"><i class="bi bi-search text-muted"></i></span>
+                        <input type="text" id="filtroMisTickets" class="form-control border-start-0"
+                               placeholder="Buscar por folio, categoría, área o estado..." oninput="filtrarTablaMisTickets()">
+                    </div>
+                </div>
+                <div class="col-md-4 col-lg-3">
+                    <select id="filtroEstadoCliente" class="form-select form-select-sm" onchange="filtrarTablaMisTickets()">
+                        <option value="">-- Todos los estados --</option>
+                        <option value="Abierto">Abierto</option>
+                        <option value="Registrado">Registrado</option>
+                        <option value="En proceso">En proceso</option>
+                        <option value="En pausa">En pausa</option>
+                        <option value="Resuelto">Resuelto</option>
+                        <option value="Cerrado">Cerrado</option>
+                    </select>
+                </div>
+                <div class="col-md-3 col-lg-3 text-md-end text-muted small">
+                    Mostrando <strong id="conteoMisTickets" th:text="${tickets != null ? #lists.size(tickets) : 0}">0</strong> ticket(s)
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tabla de tickets -->
+    <div class="card card-fesa overflow-hidden">
+        <div class="table-responsive">
+            <table class="table table-hover tabla-fesa align-middle mb-0" id="tablaMisTickets">
+                <thead>
+                    <tr>
+                        <th scope="col" class="ps-3">Folio</th>
+                        <th scope="col">Categoría</th>
+                        <th scope="col">Prioridad</th>
+                        <th scope="col">Estado</th>
+                        <th scope="col" class="d-none d-md-table-cell">Administrador Asignado</th>
+                        <th scope="col" class="d-none d-sm-table-cell">Fecha Registro</th>
+                        <th scope="col" class="text-end pe-3">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody id="cuerpoMisTickets">
+                    <tr th:if="${tickets == null or #lists.isEmpty(tickets)}">
+                        <td colspan="7" class="text-center py-5 text-muted">
+                            <i class="bi bi-inbox fs-1 d-block mb-2 text-secondary"></i>
+                            <span class="fw-semibold">No tienes tickets reportados actualmente.</span>
+                            <div class="mt-2">
+                                <a th:href="@{/tickets/crear}" class="btn btn-outline-primario btn-sm">Abrir un ticket</a>
+                            </div>
+                        </td>
+                    </tr>
+                    <tr th:each="t : ${tickets}" class="fila-mi-ticket" th:attr="data-estado=${t.estadoNombre}">
+                        <td class="ps-3 font-monospace text-nowrap">
+                            <a th:href="@{'/tickets/' + ${t.id}}" class="enlace-folio" th:text="${t.folio}">FESA-2026-001</a>
+                        </td>
+                        <td>
+                            <span class="badge bg-light text-dark border" th:text="${t.categoriaNombre}">Conectividad</span>
+                        </td>
+                        <td>
+                            <span th:replace="~{fragments/layout :: badgePrioridad(${t.prioridadNombre})}"></span>
+                        </td>
+                        <td>
+                            <span th:replace="~{fragments/layout :: badgeEstado(${t.estadoNombre})}"></span>
+                        </td>
+                        <td class="d-none d-md-table-cell">
+                            <small class="text-muted" th:text="${t.administradorAsignadoNombre != null ? t.administradorAsignadoNombre : 'Asignación automática'}">
+                                Ing. Carlos Ruiz
+                            </small>
+                        </td>
+                        <td class="small text-muted font-monospace text-nowrap d-none d-sm-table-cell"
+                            th:text="${#temporals.format(t.fechaRegistro, 'dd/MM/yyyy HH:mm')}">
+                            29/11/2026 10:00
+                        </td>
+                        <td class="text-end pe-3 text-nowrap">
+                            <a th:href="@{'/tickets/' + ${t.id}}" class="btn btn-sm btn-outline-primario fw-semibold">
+                                <i class="bi bi-eye-fill me-1"></i> Ver Detalle
+                            </a>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</main>
+
+<footer th:replace="~{fragments/layout :: footerSinJs}"></footer>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+function escaparHtmlCliente(texto) {
+    const div = document.createElement('div');
+    div.innerText = texto == null ? '' : String(texto);
+    return div.innerHTML;
+}
+
+function mostrarAvisoCliente(titulo, mensaje, tipo = 'primary') {
+    const contenedor = document.getElementById('contenedorToastsCliente');
+    if (!contenedor || typeof bootstrap === 'undefined') return;
+    const estilos = { primary: 'text-bg-primary', success: 'text-bg-success', danger: 'text-bg-danger' };
+    const toastEl = document.createElement('div');
+    toastEl.className = 'toast border-0 shadow';
+    toastEl.innerHTML = `
+        <div class="toast-header ${estilos[tipo] || estilos.primary}">
+            <i class="bi bi-bell-fill me-2"></i>
+            <strong class="me-auto">${escaparHtmlCliente(titulo)}</strong>
+            <small>Ahora</small>
+            <button type="button" class="btn-close btn-close-white ms-2" data-bs-dismiss="toast" aria-label="Cerrar"></button>
+        </div>
+        <div class="toast-body bg-white text-dark">${escaparHtmlCliente(mensaje)}</div>
+    `;
+    contenedor.appendChild(toastEl);
+    const toast = new bootstrap.Toast(toastEl, { delay: 4000 });
+    toastEl.addEventListener('hidden.bs.toast', () => toastEl.remove());
+    toast.show();
+}
+
+function claseBadgeEstadoCliente(estado) {
+    switch (estado) {
+        case 'Abierto': return 'badge-estado badge-estado-abierto';
+        case 'Registrado': return 'badge-estado badge-estado-registrado';
+        case 'En proceso': return 'badge-estado badge-estado-proceso';
+        case 'En pausa': return 'badge-estado badge-estado-pausa';
+        case 'Resuelto': return 'badge-estado badge-estado-resuelto';
+        case 'Cerrado': return 'badge-estado badge-estado-cerrado';
+        default: return 'badge-estado badge-estado-pausa';
+    }
+}
+
+function claseBadgePrioridadCliente(prioridad) {
+    switch (prioridad) {
+        case 'Crítica': return 'badge-prioridad badge-prioridad-critica';
+        case 'Alta': return 'badge-prioridad badge-prioridad-alta';
+        case 'Media': return 'badge-prioridad badge-prioridad-media';
+        default: return 'badge-prioridad badge-prioridad-baja';
+    }
+}
+
+function filtrarTablaMisTickets() {
+    const texto = document.getElementById('filtroMisTickets').value.trim().toLowerCase();
+    const estado = document.getElementById('filtroEstadoCliente').value.trim().toLowerCase();
+    const filas = document.querySelectorAll('#cuerpoMisTickets tr.fila-mi-ticket');
+    let visibles = 0;
+    filas.forEach(fila => {
+        const filaEstado = (fila.getAttribute('data-estado') || '').toLowerCase();
+        const coincideTexto = !texto || fila.textContent.toLowerCase().includes(texto);
+        const coincideEstado = !estado || filaEstado === estado;
+        const mostrar = coincideTexto && coincideEstado;
+        fila.style.display = mostrar ? '' : 'none';
+        if (mostrar) visibles++;
+    });
+    const contador = document.getElementById('conteoMisTickets');
+    if (contador) contador.textContent = visibles;
+}
+
+async function recargarMisTicketsFetch() {
+    const btn = document.getElementById('btnRefrescarMisTickets');
+    const htmlOriginal = btn ? btn.innerHTML : '';
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Cargando...';
+    }
+
+    try {
+        const resp = await fetch('/api/v1/tickets/mis-tickets');
+        if (!resp.ok) throw new Error('No se pudo actualizar el listado de tickets.');
+        const lista = await resp.json();
+        const tbody = document.getElementById('cuerpoMisTickets');
+
+        if (!lista || lista.length === 0) {
+            tbody.innerHTML = `
+                <tr>
+                    <td colspan="7" class="text-center py-5 text-muted">
+                        <i class="bi bi-inbox fs-1 d-block mb-2 text-secondary"></i>
+                        <span class="fw-semibold">No tienes tickets reportados actualmente.</span>
+                        <div class="mt-2"><a href="/tickets/crear" class="btn btn-outline-primario btn-sm">Abrir un ticket</a></div>
+                    </td>
+                </tr>`;
+            document.getElementById('conteoMisTickets').textContent = '0';
+        } else {
+            tbody.innerHTML = lista.map(t => {
+                const estado = t.estadoNombre || t.estado || '';
+                const prioridad = t.prioridadNombre || t.prioridad || '';
+                const categoria = t.categoriaNombre || t.categoria || '';
+                const admin = t.administradorAsignadoNombre || t.administradorAsignado || 'Asignación automática';
+                const fecha = t.fechaRegistro ? t.fechaRegistro.replace('T', ' ').substring(0, 16) : '-';
+                return `
+                    <tr class="fila-mi-ticket" data-estado="${escaparHtmlCliente(estado)}">
+                        <td class="ps-3 font-monospace text-nowrap">
+                            <a href="/tickets/${t.id}" class="enlace-folio">${escaparHtmlCliente(t.folio)}</a>
+                        </td>
+                        <td><span class="badge bg-light text-dark border">${escaparHtmlCliente(categoria)}</span></td>
+                        <td><span class="${claseBadgePrioridadCliente(prioridad)}">${escaparHtmlCliente(prioridad)}</span></td>
+                        <td><span class="${claseBadgeEstadoCliente(estado)}">${escaparHtmlCliente(estado)}</span></td>
+                        <td class="d-none d-md-table-cell"><small class="text-muted">${escaparHtmlCliente(admin)}</small></td>
+                        <td class="small text-muted font-monospace text-nowrap d-none d-sm-table-cell">${escaparHtmlCliente(fecha)}</td>
+                        <td class="text-end pe-3 text-nowrap">
+                            <a href="/tickets/${t.id}" class="btn btn-sm btn-outline-primario fw-semibold">
+                                <i class="bi bi-eye-fill me-1"></i> Ver Detalle
+                            </a>
+                        </td>
+                    </tr>`;
+            }).join('');
+            filtrarTablaMisTickets();
+        }
+        mostrarAvisoCliente('Listado actualizado', 'Se consultó el estado más reciente de tus tickets.', 'success');
+    } catch (err) {
+        mostrarAvisoCliente('Error', err.message, 'danger');
+    } finally {
+        if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = htmlOriginal;
+        }
+    }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    const flash = document.getElementById('flashMensajeCliente');
+    if (flash) {
+        mostrarAvisoCliente('Actualización', flash.innerText.trim(), 'success');
+    }
+});
+</script>
+</body>
+</html>

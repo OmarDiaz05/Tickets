@@ -1,5 +1,16 @@
 package fes.proyecto.tickets.ptickets.controllers;
 
+import java.time.LocalDateTime;
+import java.util.Set;
+import org.junit.jupiter.api.DisplayName;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import fes.proyecto.tickets.ptickets.dtos.AceptarSolucionDtoIn;
+import fes.proyecto.tickets.ptickets.dtos.CambioEstadoDtoIn;
+import fes.proyecto.tickets.ptickets.dtos.HistorialEstadoDto;
+import fes.proyecto.tickets.ptickets.dtos.RechazarSolucionDtoIn;
+import fes.proyecto.tickets.ptickets.exceptions.ReglaNegocioException;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+
 import fes.proyecto.tickets.ptickets.businessLayer.TicketBusinessLayer;
 import fes.proyecto.tickets.ptickets.businessLayer.TicketBusinessLayer.ResultadoRegistro;
 import fes.proyecto.tickets.ptickets.config.PasswordConfig;
@@ -52,6 +63,35 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         RespuestaJson.class
 })
 class TicketControllerTest {
+
+    private final ObjectMapper objectMapper = new ObjectMapper();
+
+    private TicketDto crearTicketDtoPrueba(int id, String folio, String estado) {
+        TicketDto dto = new TicketDto();
+        dto.setId(id);
+        dto.setFolio(folio);
+        dto.setEstadoId(1);
+        dto.setEstadoNombre(estado);
+        dto.setEstado(estado);
+        dto.setCategoriaId(1);
+        dto.setCategoriaNombre("Conectividad");
+        dto.setCategoria("Conectividad");
+        dto.setPrioridadId(1);
+        dto.setPrioridadNombre("Alta");
+        dto.setPrioridad("Alta");
+        dto.setUsuarioId(10);
+        dto.setUsuarioNombre("Ana Lopez");
+        dto.setNombreCliente("Ana Lopez");
+        dto.setUsuarioEmail("ana@example.com");
+        dto.setCorreoCliente("ana@example.com");
+        dto.setDescripcion("Problema de red");
+        dto.setAreaAfectada("Edificio A");
+        dto.setServicioImpactado("Internet");
+        dto.setFechaRegistro(LocalDateTime.now());
+        dto.setActivo(true);
+        dto.setTransicionesPermitidas(Set.of("En proceso", "Cancelado"));
+        return dto;
+    }
 
     private static final UsuarioAutenticado CLIENTE =
             new UsuarioAutenticado(10, "ana@example.com", "hash", "CLIENTE", true);
@@ -343,4 +383,259 @@ class TicketControllerTest {
 
         verifyNoInteractions(ticketBusinessLayer);
     }
+
+    // =========================================================================
+    // Apartado 5.5 — Cambiar estado del ticket
+    // =========================================================================
+
+    @Test
+    @DisplayName("5.5 — PATCH /api/v1/tickets/{id}/estado exitoso devuelve 200 OK")
+    void cambiarEstado_Exitoso_Devuelve200() throws Exception {
+        CambioEstadoDtoIn dto = new CambioEstadoDtoIn("En proceso", null, null, null, null, null);
+        TicketDto ticketActualizado = crearTicketDtoPrueba(1, "TICK-2026-0001", "En proceso");
+
+        when(ticketBusinessLayer.cambiarEstado(eq(1), any(CambioEstadoDtoIn.class)))
+                .thenReturn(ticketActualizado);
+
+        mockMvc.perform(patch("/api/v1/tickets/1/estado")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(dto))
+                        .with(user(ADMIN))
+                        .with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(1))
+                .andExpect(jsonPath("$.estadoNombre").value("En proceso"));
+    }
+
+    @Test
+    @DisplayName("5.5 — PATCH /api/v1/tickets/{id}/estado con salto no permitido devuelve 409 Conflict")
+    void cambiarEstado_SaltoInvalido_Devuelve409() throws Exception {
+        CambioEstadoDtoIn dto = new CambioEstadoDtoIn("Cerrado", null, null, null, null, null);
+
+        when(ticketBusinessLayer.cambiarEstado(eq(1), any(CambioEstadoDtoIn.class)))
+                .thenThrow(new ReglaNegocioException("Salto de estado rechazado: no se permite la transición."));
+
+        mockMvc.perform(patch("/api/v1/tickets/1/estado")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(dto))
+                        .with(user(ADMIN))
+                        .with(csrf()))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.mensaje").value("Salto de estado rechazado: no se permite la transición."));
+    }
+
+    @Test
+    @DisplayName("5.5 — PATCH /api/v1/tickets/{id}/estado a 'En pausa' sin motivo devuelve 409 Conflict")
+    void cambiarEstado_PausaSinMotivo_Devuelve409() throws Exception {
+        CambioEstadoDtoIn dto = new CambioEstadoDtoIn("En pausa", null, null, null, null, null);
+
+        when(ticketBusinessLayer.cambiarEstado(eq(1), any(CambioEstadoDtoIn.class)))
+                .thenThrow(new ReglaNegocioException("El motivo es obligatorio para cambiar el estado a 'En pausa'."));
+
+        mockMvc.perform(patch("/api/v1/tickets/1/estado")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(dto))
+                        .with(user(ADMIN))
+                        .with(csrf()))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.mensaje").value("El motivo es obligatorio para cambiar el estado a 'En pausa'."));
+    }
+
+    @Test
+    @DisplayName("5.5 — PATCH /api/v1/tickets/{id}/estado Admin cerrando ticket devuelve 403 Forbidden")
+    void cambiarEstado_AdminCerrandoTicket_Devuelve403() throws Exception {
+        CambioEstadoDtoIn dto = new CambioEstadoDtoIn("Cerrado", null, null, null, null, null);
+
+        when(ticketBusinessLayer.cambiarEstado(eq(1), any(CambioEstadoDtoIn.class)))
+                .thenThrow(new AccesoDenegadoException("Solo el cliente que reportó la falla puede confirmar la solución y cerrar el ticket."));
+
+        mockMvc.perform(patch("/api/v1/tickets/1/estado")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(dto))
+                        .with(user(ADMIN))
+                        .with(csrf()))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.mensaje").value("Solo el cliente que reportó la falla puede confirmar la solución y cerrar el ticket."));
+    }
+
+    @Test
+    @DisplayName("5.5 — PATCH /api/v1/tickets/{id}/estado con ticket inexistente devuelve 404 Not Found")
+    void cambiarEstado_TicketNoExiste_Devuelve404() throws Exception {
+        CambioEstadoDtoIn dto = new CambioEstadoDtoIn("En proceso", null, null, null, null, null);
+
+        when(ticketBusinessLayer.cambiarEstado(eq(999), any(CambioEstadoDtoIn.class)))
+                .thenThrow(new RecursoNoEncontradoException("No se encontró el ticket con id: 999"));
+
+        mockMvc.perform(patch("/api/v1/tickets/999/estado")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(dto))
+                        .with(user(ADMIN))
+                        .with(csrf()))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.mensaje").value("No se encontró el ticket con id: 999"));
+    }
+
+    // =========================================================================
+    // Apartado 5.6 — Consultar historial de estados
+    // =========================================================================
+
+    @Test
+    @DisplayName("5.6 — GET /api/v1/tickets/{id}/historial devuelve lista de estados ordenados 200 OK")
+    void obtenerHistorial_Existe_Devuelve200() throws Exception {
+        HistorialEstadoDto h1 = new HistorialEstadoDto(1, 1, "TICK-2026-0001", "-", "Abierto",
+                LocalDateTime.now().minusHours(2), 10, "Ana Lopez", "Creación inicial");
+        HistorialEstadoDto h2 = new HistorialEstadoDto(2, 1, "TICK-2026-0001", "Abierto", "Registrado",
+                LocalDateTime.now().minusHours(1), 20, "Carlos Ruiz", "Asignado a soporte");
+
+        when(ticketBusinessLayer.obtenerHistorialPorTicketId(1)).thenReturn(List.of(h1, h2));
+
+        mockMvc.perform(get("/api/v1/tickets/1/historial")
+                        .with(user(CLIENTE)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].estadoNuevo").value("Abierto"))
+                .andExpect(jsonPath("$[1].estadoNuevo").value("Registrado"));
+    }
+
+    @Test
+    @DisplayName("5.6 — GET /api/v1/tickets/{id}/historial acceso denegado devuelve 403 Forbidden")
+    void obtenerHistorial_NoAutorizado_Devuelve403() throws Exception {
+        when(ticketBusinessLayer.obtenerHistorialPorTicketId(1))
+                .thenThrow(new AccesoDenegadoException("No tienes permiso para consultar información de tickets de otros usuarios."));
+
+        mockMvc.perform(get("/api/v1/tickets/1/historial")
+                        .with(user(CLIENTE)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.mensaje").value("No tienes permiso para consultar información de tickets de otros usuarios."));
+    }
+
+    // =========================================================================
+    // Apartado 5.7 — Validaciones al Resolver y Cerrar
+    // =========================================================================
+
+    @Test
+    @DisplayName("5.7 — PATCH /api/v1/tickets/{id}/estado a Resuelto sin causa raíz devuelve 409 Conflict")
+    void cambiarEstado_AResuelto_SinCausaRaiz_Devuelve409() throws Exception {
+        CambioEstadoDtoIn dto = new CambioEstadoDtoIn("Resuelto", null, null, "Acción X", "Prueba Y", null);
+
+        when(ticketBusinessLayer.cambiarEstado(eq(1), any(CambioEstadoDtoIn.class)))
+                .thenThrow(new ReglaNegocioException("Para resolver el ticket es obligatorio registrar la causa raíz, las acciones correctivas y las pruebas posteriores."));
+
+        mockMvc.perform(patch("/api/v1/tickets/1/estado")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(dto))
+                        .with(user(ADMIN))
+                        .with(csrf()))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.mensaje").value("Para resolver el ticket es obligatorio registrar la causa raíz, las acciones correctivas y las pruebas posteriores."));
+    }
+
+    @Test
+    @DisplayName("5.7 — PATCH /api/v1/tickets/{id}/estado a Cerrado sin lecciones aprendidas devuelve 409 Conflict")
+    void cambiarEstado_ACerrado_SinLecciones_Devuelve409() throws Exception {
+        CambioEstadoDtoIn dto = new CambioEstadoDtoIn("Cerrado", null, null, null, null, null);
+
+        when(ticketBusinessLayer.cambiarEstado(eq(1), any(CambioEstadoDtoIn.class)))
+                .thenThrow(new ReglaNegocioException("Para cerrar el ticket es obligatorio registrar las lecciones aprendidas."));
+
+        mockMvc.perform(patch("/api/v1/tickets/1/estado")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(dto))
+                        .with(user(CLIENTE))
+                        .with(csrf()))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.mensaje").value("Para cerrar el ticket es obligatorio registrar las lecciones aprendidas."));
+    }
+
+    // =========================================================================
+    // Apartado 5.11 — Aceptar y Rechazar Solución
+    // =========================================================================
+
+    @Test
+    @DisplayName("5.11 — POST /api/v1/tickets/{id}/aceptar-solucion exitoso devuelve 200 OK")
+    void aceptarSolucion_Exitoso_Devuelve200() throws Exception {
+        AceptarSolucionDtoIn dto = new AceptarSolucionDtoIn("Reemplazar el cable UTP dañó menos el puerto");
+        TicketDto cerrado = crearTicketDtoPrueba(1, "TICK-2026-0001", "Cerrado");
+        cerrado.setEncuestaHabilitada(true);
+
+        when(ticketBusinessLayer.aceptarSolucion(eq(1), any(AceptarSolucionDtoIn.class)))
+                .thenReturn(cerrado);
+
+        mockMvc.perform(post("/api/v1/tickets/1/aceptar-solucion")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(dto))
+                        .with(user(CLIENTE))
+                        .with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(1))
+                .andExpect(jsonPath("$.estadoNombre").value("Cerrado"))
+                .andExpect(jsonPath("$.encuestaHabilitada").value(true));
+    }
+
+    @Test
+    @DisplayName("5.11 — POST /api/v1/tickets/{id}/aceptar-solucion por admin devuelve 403 Forbidden")
+    void aceptarSolucion_Admin_Devuelve403() throws Exception {
+        AceptarSolucionDtoIn dto = new AceptarSolucionDtoIn("Lecciones...");
+
+        when(ticketBusinessLayer.aceptarSolucion(eq(1), any(AceptarSolucionDtoIn.class)))
+                .thenThrow(new AccesoDenegadoException("Solo el cliente que reportó la falla tiene la facultad de aceptar la solución y cerrar el ticket."));
+
+        mockMvc.perform(post("/api/v1/tickets/1/aceptar-solucion")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(dto))
+                        .with(user(CLIENTE))
+                        .with(csrf()))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.mensaje").value("Solo el cliente que reportó la falla tiene la facultad de aceptar la solución y cerrar el ticket."));
+    }
+
+    @Test
+    @DisplayName("5.11 — POST /api/v1/tickets/{id}/rechazar-solucion exitoso devuelve 200 OK")
+    void rechazarSolucion_Exitoso_Devuelve200() throws Exception {
+        RechazarSolucionDtoIn dto = new RechazarSolucionDtoIn("La falla continúa intermitente");
+        TicketDto reabierto = crearTicketDtoPrueba(1, "TICK-2026-0001", "En proceso");
+
+        when(ticketBusinessLayer.rechazarSolucion(eq(1), any(RechazarSolucionDtoIn.class)))
+                .thenReturn(reabierto);
+
+        mockMvc.perform(post("/api/v1/tickets/1/rechazar-solucion")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(dto))
+                        .with(user(CLIENTE))
+                        .with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(1))
+                .andExpect(jsonPath("$.estadoNombre").value("En proceso"));
+    }
+
+    @Test
+    @DisplayName("5.11 — POST /api/v1/tickets/{id}/rechazar-solucion sin motivo devuelve 400 Bad Request por validación")
+    void rechazarSolucion_SinMotivo_Devuelve400() throws Exception {
+        RechazarSolucionDtoIn dto = new RechazarSolucionDtoIn("");
+
+        mockMvc.perform(post("/api/v1/tickets/1/rechazar-solucion")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(dto))
+                        .with(user(CLIENTE))
+                        .with(csrf()))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("5.11 — POST /api/v1/tickets/{id}/rechazar-solucion cuando no está Resuelto devuelve 409 Conflict")
+    void rechazarSolucion_NoResuelto_Devuelve409() throws Exception {
+        RechazarSolucionDtoIn dto = new RechazarSolucionDtoIn("Sigue sin funcionar");
+
+        when(ticketBusinessLayer.rechazarSolucion(eq(1), any(RechazarSolucionDtoIn.class)))
+                .thenThrow(new ReglaNegocioException("Solo se puede rechazar la solución cuando el ticket se encuentra en estado 'Resuelto'."));
+
+        mockMvc.perform(post("/api/v1/tickets/1/rechazar-solucion")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(dto))
+                        .with(user(CLIENTE))
+                        .with(csrf()))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.mensaje").value("Solo se puede rechazar la solución cuando el ticket se encuentra en estado 'Resuelto'."));
+    }
+
 }

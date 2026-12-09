@@ -50,15 +50,21 @@ public class SecurityConfig {
                 // Documentación interactiva de Swagger y OpenAPI
                 .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
 
-                // Pantallas públicas de login, registro y recursos estáticos (Puntos 4.8 y 4.9)
-                .requestMatchers("/", "/login", "/registro/**", "/css/**", "/js/**", "/images/**", "/error").permitAll()
+                // Pantallas públicas de login, registro, verificación de correo y recursos estáticos (Puntos 4.8, 4.9 y 6.6)
+                .requestMatchers("/", "/login", "/registro/**", "/verificar-correo/**", "/css/**", "/js/**", "/images/**", "/error").permitAll()
 
-                // Registro público de usuarios por API
-                .requestMatchers(HttpMethod.POST, "/api/v1/usuarios").permitAll()
+                // Registro público de usuarios y verificación de correo por API (Puntos 6.3 y 6.4)
+                .requestMatchers(HttpMethod.POST,
+                        "/api/v1/usuarios",
+                        "/api/v1/usuarios/verificar-correo",
+                        "/api/v1/usuarios/reenviar-codigo").permitAll()
 
-                // Vistas protegidas por rol (Punto 4.10)
+                // Vistas protegidas por rol (Punto 4.10) y módulo de tickets
                 .requestMatchers("/cliente/**").hasRole("CLIENTE")
                 .requestMatchers("/admin/**").hasRole("ADMIN")
+                .requestMatchers("/tickets/admin/**").hasRole("ADMIN")
+                .requestMatchers("/tickets/crear", "/tickets/mis-tickets").hasRole("CLIENTE")
+                .requestMatchers("/tickets/**").hasAnyRole("CLIENTE", "ADMIN")
 
                 // Apartado 4.3 - Permisos por rol en API:
                 .requestMatchers(HttpMethod.DELETE, "/api/v1/usuarios/*").hasRole("ADMIN")
@@ -69,8 +75,29 @@ public class SecurityConfig {
                 // Punto 5.2 - Solo los clientes levantan tickets
                 .requestMatchers(HttpMethod.POST, "/api/v1/tickets").hasRole("CLIENTE")
 
-                // Punto 5.3 - Consulta de tickets (el businessLayer limita al cliente a los suyos)
+                // Punto 7.2 - Métricas para gráficas del panel administrador
+                .requestMatchers(HttpMethod.GET, "/api/v1/tickets/metricas/**").hasRole("ADMIN")
+
+                // Punto 5.3 al 5.11 - Gestión y ciclo de vida de tickets
                 .requestMatchers(HttpMethod.GET, "/api/v1/tickets", "/api/v1/tickets/*").hasAnyRole("CLIENTE", "ADMIN")
+                .requestMatchers(HttpMethod.GET, "/api/v1/tickets/mis-tickets").hasRole("CLIENTE")
+                .requestMatchers(HttpMethod.PATCH, "/api/v1/tickets/*/estado").hasAnyRole("CLIENTE", "ADMIN")
+                .requestMatchers(HttpMethod.GET, "/api/v1/tickets/*/historial").hasAnyRole("CLIENTE", "ADMIN")
+                .requestMatchers(HttpMethod.GET, "/api/v1/tickets/*/reporte").hasAnyRole("CLIENTE", "ADMIN")
+                .requestMatchers(HttpMethod.POST, "/api/v1/tickets/*/aceptar-solucion").hasRole("CLIENTE")
+                .requestMatchers(HttpMethod.POST, "/api/v1/tickets/*/rechazar-solucion").hasRole("CLIENTE")
+
+                // Punto 6.8 - Adjuntos de tickets
+                .requestMatchers("/api/v1/tickets/*/adjuntos/**").hasAnyRole("CLIENTE", "ADMIN")
+                .requestMatchers(HttpMethod.GET, "/api/v1/adjuntos/**").hasAnyRole("CLIENTE", "ADMIN")
+
+                // Puntos 6.9 y 6.10 - Hilo de comentarios de tickets
+                .requestMatchers("/api/v1/tickets/*/comentarios/**").hasAnyRole("CLIENTE", "ADMIN")
+
+                // Puntos 6.13 y 6.14 - Encuesta de satisfacción y promedios de calidad
+                .requestMatchers(HttpMethod.POST, "/api/v1/tickets/*/encuesta").hasRole("CLIENTE")
+                .requestMatchers(HttpMethod.GET, "/api/v1/tickets/*/encuesta").hasAnyRole("CLIENTE", "ADMIN")
+                .requestMatchers(HttpMethod.GET, "/api/v1/encuestas/**").hasRole("ADMIN")
 
                 .anyRequest().authenticated())
 
@@ -88,7 +115,7 @@ public class SecurityConfig {
                     if (esPeticionHtml.matches(request)) {
                         boolean esAdmin = authentication.getAuthorities().stream()
                                 .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
-                        response.sendRedirect(esAdmin ? "/admin/panel" : "/cliente/tickets");
+                        response.sendRedirect(esAdmin ? "/tickets/admin" : "/tickets/mis-tickets");
                     } else {
                         respuestaJson.escribir(response, HttpStatus.OK,
                                 new IdDto(usuario.getId(), "Inicio de sesión exitoso"));

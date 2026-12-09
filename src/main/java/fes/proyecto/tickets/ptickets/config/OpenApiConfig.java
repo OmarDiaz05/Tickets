@@ -12,8 +12,8 @@ public class OpenApiConfig {
     public OpenAPI ticketsOpenAPI() {
         return new OpenAPI()
                 .info(new Info()
-                        .title("API Tickets - FESA")
-                        .description("API sistema de tickets. Gestión de usuarios.")
+                        .title("API Sistema de Tickets de Fallas de Redes - FES Aragón")
+                        .description("API REST para registro, seguimiento, ciclo de vida con auditoría, adjuntos, comentarios, encuestas de satisfacción, métricas y reportes técnicos de fallas de red.")
                         .version("v1"));
     }
 }

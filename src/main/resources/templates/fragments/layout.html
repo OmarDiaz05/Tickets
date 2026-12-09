@@ -5,18 +5,21 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title th:text="${titulo} + ' | Mesa de Ayuda Redes FES Aragón'">Sistema de Tickets</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
     <link rel="stylesheet" th:href="@{/css/estilos.css}">
 </head>
 <body>
 
-<nav th:fragment="navbar(nombreUsuario, rolUsuario)" class="navbar navbar-expand-lg navbar-dark navbar-fesa shadow-sm">
+<nav th:fragment="navbar(nombreUsuario, rolUsuario)" class="navbar navbar-expand-lg navbar-dark navbar-fesa shadow-sm py-2">
     <div class="container">
-        <a class="navbar-brand fw-semibold" th:href="@{/}">
-            Soporte de Redes · FES Aragón
+        <a class="navbar-brand d-flex align-items-center fw-bold" th:href="@{/}">
+            <i class="bi bi-hdd-network-fill text-warning me-2 fs-4"></i>
+            <span>Soporte de Redes · <span class="badge badge-marca-fesa text-uppercase ms-1">FES Aragón</span></span>
         </a>
         <div class="d-flex align-items-center gap-3" th:if="${nombreUsuario != null}">
-            <span class="text-white-50 small">
-                <strong class="text-white" th:text="${nombreUsuario}">Usuario</strong>
+            <span class="usuario-pill-nav d-inline-flex align-items-center gap-1">
+                <i class="bi bi-person-circle"></i>
+                <strong th:text="${nombreUsuario}">Usuario</strong>
                 <span class="badge bg-light text-dark ms-1" th:text="${rolUsuario}">ROL</span>
             </span>
             <form th:action="@{/logout}" method="post" class="m-0">
@@ -26,11 +29,34 @@
     </div>
 </nav>
 
-<footer th:fragment="footer" class="py-3 mt-auto text-center text-muted">
+<!-- Insignia unificada de Estado (Punto 7.1) -->
+<span th:fragment="badgeEstado(estado)"
+      th:class="${estado == 'Abierto' ? 'badge-estado badge-estado-abierto'
+        : (estado == 'Registrado' ? 'badge-estado badge-estado-registrado'
+        : (estado == 'En proceso' ? 'badge-estado badge-estado-proceso'
+        : (estado == 'En pausa' ? 'badge-estado badge-estado-pausa'
+        : (estado == 'Resuelto' ? 'badge-estado badge-estado-resuelto'
+        : (estado == 'Cerrado' ? 'badge-estado badge-estado-cerrado' : 'badge-estado badge-estado-pausa')))))}"
+      th:text="${estado != null ? estado : 'Sin estado'}">Abierto</span>
+
+<!-- Insignia unificada de Prioridad (Punto 7.1) -->
+<span th:fragment="badgePrioridad(prioridad)"
+      th:class="${prioridad == 'Crítica' ? 'badge-prioridad badge-prioridad-critica'
+        : (prioridad == 'Alta' ? 'badge-prioridad badge-prioridad-alta'
+        : (prioridad == 'Media' ? 'badge-prioridad badge-prioridad-media' : 'badge-prioridad badge-prioridad-baja'))}"
+      th:text="${prioridad != null ? prioridad : 'Baja'}">Media</span>
+
+<footer th:fragment="footer" class="py-3 mt-auto text-center">
     <div class="container">
-        Sistema de Tickets de Atención a Fallas de Redes · Ingeniería en Computación (FES Aragón)
+        Sistema de Tickets de Atención a Fallas de Redes · FES Aragón, UNAM
     </div>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</footer>
+
+<footer th:fragment="footerSinJs" class="py-3 mt-auto text-center">
+    <div class="container">
+        Sistema de Tickets de Atención a Fallas de Redes · FES Aragón, UNAM
+    </div>
 </footer>
 
 </body>

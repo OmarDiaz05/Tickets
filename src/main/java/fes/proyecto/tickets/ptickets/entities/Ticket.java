@@ -1,8 +1,10 @@
 package fes.proyecto.tickets.ptickets.entities;
 
 import java.time.LocalDateTime;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -26,29 +28,29 @@ public class Ticket {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private int id;
 
-    @Column(nullable = false, unique = true, length = 20)
+    @Column(nullable = false, unique = true, length = 30)
     private String folio; // FESA-<año>-<consecutivo base 36>, ver FolioGenerator
 
     @Column(nullable = false, unique = true, length = 64)
     private String guid; // identificador de idempotencia
 
-    @ManyToOne(optional = false)
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "usuario_id", nullable = false)
     private Usuario usuario; // cliente que reporta
 
-    @ManyToOne
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "administrador_asignado_id")
     private Usuario administradorAsignado; // null hasta que se asigne
 
-    @ManyToOne(optional = false)
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "categoria_id", nullable = false)
     private CategoriaFalla categoria;
 
-    @ManyToOne(optional = false)
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "prioridad_id", nullable = false)
     private Prioridad prioridad;
 
-    @ManyToOne(optional = false)
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "estado_id", nullable = false)
     private EstadoTicket estado;
 
@@ -70,7 +72,7 @@ public class Ticket {
     @Column(name = "fecha_registro", nullable = false)
     private LocalDateTime fechaRegistro;
 
-    // ----- Campos opcionales para fases posteriores (cierre y análisis) -----
+    // ----- Campos para fases posteriores (cierre y análisis) -----
 
     @Column(name = "fecha_cierre")
     private LocalDateTime fechaCierre;
@@ -86,4 +88,16 @@ public class Ticket {
 
     @Column(name = "lecciones_aprendidas", columnDefinition = "TEXT")
     private String leccionesAprendidas;
+
+    @Column(name = "duracion_interrupcion_minutos")
+    private Long duracionInterrupcionMinutos;
+
+    @Column(name = "duracion_atencion_minutos")
+    private Long duracionAtencionMinutos;
+
+    @Column(name = "encuesta_habilitada", nullable = false)
+    private boolean encuestaHabilitada;
+
+    @Column(nullable = false)
+    private boolean activo = true;
 }

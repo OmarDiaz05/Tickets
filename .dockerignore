@@ -1,0 +1,10 @@
+.git
+.gitignore
+.gradle
+.env
+build
+uploads
+docs/capturas
+*.iml
+.idea
+.vscode

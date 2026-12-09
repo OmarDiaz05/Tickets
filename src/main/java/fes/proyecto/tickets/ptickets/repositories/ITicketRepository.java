@@ -1,5 +1,6 @@
 package fes.proyecto.tickets.ptickets.repositories;
 
+import java.time.LocalDateTime;
 import java.time.Year;
 import java.util.List;
 import java.util.Optional;
@@ -20,8 +21,13 @@ import fes.proyecto.tickets.ptickets.helpers.FolioGenerator;
 public interface ITicketRepository extends JpaRepository<Ticket, Integer>, JpaSpecificationExecutor<Ticket> {
 
     Optional<Ticket> findByGuid(String guid);
-
+    Optional<Ticket> findByFolio(String folio);
     boolean existsByFolio(String folio);
+    boolean existsByGuid(String guid);
+    List<Ticket> findByActivoTrueOrderByFechaRegistroDesc();
+    List<Ticket> findByUsuarioIdAndActivoTrueOrderByFechaRegistroDesc(int usuarioId);
+    List<Ticket> findByAdministradorAsignadoIdAndActivoTrueOrderByFechaRegistroDesc(int administradorId);
+    long countByFechaRegistroBetween(LocalDateTime inicio, LocalDateTime fin);
 
     /**
      * Folios que empiezan con el prefijo dado, del consecutivo mayor al menor.
@@ -64,4 +70,9 @@ public interface ITicketRepository extends JpaRepository<Ticket, Integer>, JpaSp
     default Page<Ticket> buscar(TicketFiltro filtro, Pageable pageable) {
         return findAll(TicketSpecifications.conFiltro(filtro), pageable);
     }
+
+    /** Conteo real de tickets activos agrupados por estado en orden del ciclo de vida (Punto 7.2). */
+    @Query("SELECT e.nombre, COUNT(t.id) FROM Ticket t JOIN t.estado e "
+            + "WHERE t.activo = true GROUP BY e.id, e.nombre, e.orden ORDER BY e.orden ASC")
+    List<Object[]> contarTicketsPorEstado();
 }

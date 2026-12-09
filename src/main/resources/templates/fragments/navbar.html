@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+<head></head>
+<body>
+<nav th:fragment="navbar" class="navbar navbar-expand-lg navbar-dark navbar-fesa shadow-sm py-2">
+    <div class="container-fluid px-3 px-md-4">
+        <a class="navbar-brand d-flex align-items-center fw-bold" th:href="@{/tickets}">
+            <i class="bi bi-hdd-network-fill text-warning me-2 fs-4"></i>
+            <span>Soporte de Redes <span class="badge badge-marca-fesa text-uppercase ms-1">FES Aragón</span></span>
+        </a>
+        <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navMenu"
+                aria-controls="navMenu" aria-expanded="false" aria-label="Mostrar menú de navegación">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+        <div class="collapse navbar-collapse" id="navMenu">
+            <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+                <!-- Opciones exclusivas para CLIENTE -->
+                <li class="nav-item" th:if="${esAdmin == null or !esAdmin}">
+                    <a class="nav-link" th:href="@{/tickets/mis-tickets}">
+                        <i class="bi bi-ticket-perforated-fill text-warning me-1"></i> Mis Tickets
+                    </a>
+                </li>
+                <li class="nav-item" th:if="${esAdmin == null or !esAdmin}">
+                    <a class="nav-link" th:href="@{/tickets/crear}">
+                        <i class="bi bi-plus-circle-fill text-info me-1"></i> Reportar Falla
+                    </a>
+                </li>
+
+                <!-- Opciones exclusivas para ADMIN -->
+                <li class="nav-item" th:if="${esAdmin != null and esAdmin}">
+                    <a class="nav-link" th:href="@{/tickets/admin}">
+                        <i class="bi bi-speedometer2 text-warning me-1"></i> Panel Administrador
+                    </a>
+                </li>
+                <li class="nav-item" th:if="${esAdmin != null and esAdmin}">
+                    <a class="nav-link" th:href="@{/swagger-ui.html}" target="_blank">
+                        <i class="bi bi-code-slash text-info me-1"></i> API Docs
+                    </a>
+                </li>
+            </ul>
+
+            <div class="d-flex align-items-center gap-2 acciones-usuario-nav">
+                <span class="usuario-pill-nav d-inline-flex align-items-center gap-2 text-truncate" style="max-width: 260px;">
+                    <i class="bi bi-person-circle flex-shrink-0"></i>
+                    <span class="text-truncate" th:text="${usuarioAutenticadoEmail != null ? usuarioAutenticadoEmail : 'Usuario'}">Usuario</span>
+                    <span class="badge bg-light text-dark flex-shrink-0"
+                          th:text="${esAdmin != null and esAdmin ? 'ADMIN' : 'CLIENTE'}">CLIENTE</span>
+                </span>
+                <form th:action="@{/logout}" method="post" class="d-inline m-0">
+                    <button class="btn btn-outline-light btn-sm fw-semibold" type="submit">
+                        <i class="bi bi-box-arrow-right me-1"></i> Salir
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</nav>
+</body>
+</html>
