@@ -3,8 +3,10 @@ package fes.proyecto.tickets.ptickets.controllers;
 import java.util.List;
 
 import org.springdoc.core.annotations.ParameterObject;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.lang.Nullable;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -15,15 +17,23 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import fes.proyecto.tickets.ptickets.businessLayer.AdjuntoBusinessLayer;
+import fes.proyecto.tickets.ptickets.businessLayer.ComentarioBusinessLayer;
+import fes.proyecto.tickets.ptickets.businessLayer.EncuestaBusinessLayer;
 import fes.proyecto.tickets.ptickets.businessLayer.TicketBusinessLayer;
 import fes.proyecto.tickets.ptickets.businessLayer.TicketBusinessLayer.ResultadoRegistro;
 import fes.proyecto.tickets.ptickets.dtos.AceptarSolucionDtoIn;
+import fes.proyecto.tickets.ptickets.dtos.AdjuntoTicketDto;
 import fes.proyecto.tickets.ptickets.dtos.CambioEstadoDtoIn;
+import fes.proyecto.tickets.ptickets.dtos.ComentarioTicketDto;
+import fes.proyecto.tickets.ptickets.dtos.ConteoEstadoDto;
+import fes.proyecto.tickets.ptickets.dtos.EncuestaTicketDto;
 import fes.proyecto.tickets.ptickets.dtos.ErrorDto;
 import fes.proyecto.tickets.ptickets.dtos.HistorialEstadoDto;
 import fes.proyecto.tickets.ptickets.dtos.IdDto;
 import fes.proyecto.tickets.ptickets.dtos.PaginaDto;
 import fes.proyecto.tickets.ptickets.dtos.RechazarSolucionDtoIn;
+import fes.proyecto.tickets.ptickets.dtos.ReporteTicketDto;
 import fes.proyecto.tickets.ptickets.dtos.TicketDto;
 import fes.proyecto.tickets.ptickets.dtos.TicketDtoIn;
 import fes.proyecto.tickets.ptickets.dtos.TicketFiltroDto;
@@ -43,9 +53,24 @@ import jakarta.validation.Valid;
 public class TicketController {
 
     private final TicketBusinessLayer ticketBusinessLayer;
+    private final ComentarioBusinessLayer comentarioBusinessLayer;
+    private final AdjuntoBusinessLayer adjuntoBusinessLayer;
+    private final EncuestaBusinessLayer encuestaBusinessLayer;
+
+    @Autowired
+    public TicketController(
+            TicketBusinessLayer ticketBusinessLayer,
+            @Nullable ComentarioBusinessLayer comentarioBusinessLayer,
+            @Nullable AdjuntoBusinessLayer adjuntoBusinessLayer,
+            @Nullable EncuestaBusinessLayer encuestaBusinessLayer) {
+        this.ticketBusinessLayer = ticketBusinessLayer;
+        this.comentarioBusinessLayer = comentarioBusinessLayer;
+        this.adjuntoBusinessLayer = adjuntoBusinessLayer;
+        this.encuestaBusinessLayer = encuestaBusinessLayer;
+    }
 
     public TicketController(TicketBusinessLayer ticketBusinessLayer) {
-        this.ticketBusinessLayer = ticketBusinessLayer;
+        this(ticketBusinessLayer, null, null, null);
     }
 
     @Operation(summary = "Crear ticket",
@@ -131,6 +156,20 @@ public class TicketController {
         return ResponseEntity.ok(ticketBusinessLayer.obtenerMisTickets());
     }
 
+    @Operation(summary = "Conteo de tickets por estado (Punto 7.2)",
+        description = "Solo para administradores. Devuelve la cantidad real de tickets activos agrupados por estado para las gráficas del panel.")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Conteo por estado obtenido exitosamente"),
+        @ApiResponse(responseCode = "401", description = "Sin sesión iniciada",
+            content = @Content(schema = @Schema(implementation = ErrorDto.class))),
+        @ApiResponse(responseCode = "403", description = "Acceso restringido a administradores",
+            content = @Content(schema = @Schema(implementation = ErrorDto.class)))
+    })
+    @GetMapping("/tickets/metricas/estados")
+    public ResponseEntity<List<ConteoEstadoDto>> obtenerConteoPorEstado() {
+        return ResponseEntity.ok(ticketBusinessLayer.obtenerConteoPorEstado());
+    }
+
     @Operation(
         summary = "Cambiar estado del ticket",
         description = "Cambia el estado del ticket según la tabla de transiciones permitidas. Exige motivo obligatorio al pasar a 'En pausa'. Rechaza saltos inválidos y valida permisos por rol."
@@ -169,6 +208,39 @@ public class TicketController {
     public ResponseEntity<List<HistorialEstadoDto>> obtenerHistorial(
             @Parameter(description = "Id del ticket", example = "1") @PathVariable("id") int id) {
         return ResponseEntity.ok(ticketBusinessLayer.obtenerHistorialPorTicketId(id));
+    }
+
+    @Operation(
+        summary = "Obtener reporte técnico consolidado del ticket (Punto 7.4)",
+        description = "Genera el reporte técnico completo equivalente al formato FESA-2026-001: datos generales, diagnóstico, tiempos, bitácora por etapa, comentarios, adjuntos y encuesta."
+    )
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Reporte técnico generado exitosamente"),
+        @ApiResponse(responseCode = "401", description = "Sin sesión iniciada",
+            content = @Content(schema = @Schema(implementation = ErrorDto.class))),
+        @ApiResponse(responseCode = "403", description = "No autorizado para consultar el reporte de este ticket",
+            content = @Content(schema = @Schema(implementation = ErrorDto.class))),
+        @ApiResponse(responseCode = "404", description = "Ticket no encontrado",
+            content = @Content(schema = @Schema(implementation = ErrorDto.class)))
+    })
+    @GetMapping("/tickets/{id}/reporte")
+    public ResponseEntity<ReporteTicketDto> obtenerReporte(
+            @Parameter(description = "Id del ticket", example = "1") @PathVariable("id") int id,
+            @Parameter(hidden = true) @AuthenticationPrincipal UsuarioAutenticado usuario) {
+        TicketDto ticket = usuario != null
+                ? ticketBusinessLayer.obtenerPorId(id, usuario)
+                : ticketBusinessLayer.obtenerPorId(id);
+        List<HistorialEstadoDto> bitacora = ticketBusinessLayer.obtenerHistorialPorTicketId(id);
+        List<ComentarioTicketDto> comentarios = comentarioBusinessLayer != null
+                ? comentarioBusinessLayer.listarPorTicket(id)
+                : List.of();
+        List<AdjuntoTicketDto> adjuntos = adjuntoBusinessLayer != null
+                ? adjuntoBusinessLayer.listarPorTicket(id)
+                : List.of();
+        EncuestaTicketDto encuesta = encuestaBusinessLayer != null
+                ? encuestaBusinessLayer.obtenerOpcionalPorTicketId(id).orElse(null)
+                : null;
+        return ResponseEntity.ok(new ReporteTicketDto(ticket, bitacora, comentarios, adjuntos, encuesta));
     }
 
     @Operation(

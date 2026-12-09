@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="es">
+<head th:replace="~{fragments/layout :: head('Reporte Técnico ' + ${ticket.folio})}"></head>
+<body>
+
+<div th:replace="~{fragments/navbar :: navbar}"></div>
+
+<main class="container py-4 contenido-principal">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2 no-imprimir">
+        <a th:href="@{'/tickets/' + ${ticket.id}}" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-arrow-left me-1"></i> Volver al detalle
+        </a>
+        <button type="button" onclick="window.print()" class="btn btn-primario btn-sm fw-semibold">
+            <i class="bi bi-printer-fill me-1"></i> Imprimir / Guardar PDF
+        </button>
+    </div>
+
+    <div class="card card-fesa overflow-hidden" id="reporteTecnicoTicket">
+        <div class="card-header card-header-fesa p-4">
+            <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+                <div>
+                    <div class="small text-uppercase text-white-50 fw-semibold">Facultad de Estudios Superiores Aragón · UNAM</div>
+                    <h3 class="fw-bold m-0">Reporte Técnico de Falla de Red</h3>
+                </div>
+                <div class="text-md-end">
+                    <div class="font-monospace fs-5 fw-bold" th:text="${ticket.folio}">FESA-2026-001</div>
+                    <span th:replace="~{fragments/layout :: badgeEstado(${ticket.estadoNombre})}"></span>
+                    <span th:replace="~{fragments/layout :: badgePrioridad(${ticket.prioridadNombre})}"></span>
+                </div>
+            </div>
+        </div>
+
+        <div class="card-body p-4">
+            <!-- 1. Datos generales -->
+            <h6 class="text-uppercase fw-bold texto-primario-fesa border-bottom pb-2 mb-3">1. Identificación e Impacto</h6>
+            <div class="row g-3 mb-4 small">
+                <div class="col-md-4"><strong>Folio:</strong> <span class="font-monospace" th:text="${ticket.folio}"></span></div>
+                <div class="col-md-4"><strong>Apertura:</strong> <span th:text="${#temporals.format(ticket.fechaRegistro, 'dd/MM/yyyy HH:mm:ss')}"></span></div>
+                <div class="col-md-4"><strong>Cierre:</strong> <span th:text="${ticket.fechaCierre != null ? #temporals.format(ticket.fechaCierre, 'dd/MM/yyyy HH:mm:ss') : 'En curso'}"></span></div>
+                <div class="col-md-4"><strong>Categoría:</strong> <span th:text="${ticket.categoriaNombre}"></span></div>
+                <div class="col-md-4"><strong>Área afectada:</strong> <span th:text="${ticket.areaAfectada}"></span></div>
+                <div class="col-md-4"><strong>Servicios impactados:</strong> <span th:text="${ticket.servicioImpactado}"></span></div>
+                <div class="col-md-4"><strong>Medio de transmisión:</strong> <span th:text="${ticket.medioTransmision != null ? ticket.medioTransmision : 'No especificado'}"></span></div>
+                <div class="col-md-4"><strong>Reportó (Cliente):</strong> <span th:text="${ticket.usuarioNombre + ' (' + ticket.usuarioEmail + ')'}"></span></div>
+                <div class="col-md-4"><strong>Atendió (Administrador):</strong> <span th:text="${ticket.administradorAsignadoNombre != null ? ticket.administradorAsignadoNombre : 'Sin asignar'}"></span></div>
+            </div>
+
+            <!-- 2. Descripción inicial -->
+            <h6 class="text-uppercase fw-bold texto-primario-fesa border-bottom pb-2 mb-2">2. Descripción Inicial de la Falla</h6>
+            <p class="bg-light border rounded p-3 small mb-4" th:text="${ticket.descripcion}"></p>
+
+            <!-- 3. Bitácora por etapa -->
+            <h6 class="text-uppercase fw-bold texto-primario-fesa border-bottom pb-2 mb-3">3. Bitácora por Etapa</h6>
+            <div class="table-responsive mb-4">
+                <table class="table table-sm table-bordered tabla-fesa align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Fecha y Hora</th>
+                            <th>Estado Anterior</th>
+                            <th>Estado Nuevo</th>
+                            <th>Responsable</th>
+                            <th>Motivo / Observación</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="h : ${historial}">
+                            <td class="font-monospace small text-nowrap" th:text="${#temporals.format(h.fechaHora, 'dd/MM/yyyy HH:mm:ss')}"></td>
+                            <td class="small" th:text="${h.estadoAnterior != null ? h.estadoAnterior : 'Apertura inicial'}"></td>
+                            <td><span th:replace="~{fragments/layout :: badgeEstado(${h.estadoNuevo})}"></span></td>
+                            <td class="small fw-semibold" th:text="${h.usuarioNombre}"></td>
+                            <td class="small" th:text="${h.motivo != null ? h.motivo : '-'}"></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- 4. Diagnóstico, acciones, pruebas y tiempos -->
+            <h6 class="text-uppercase fw-bold texto-primario-fesa border-bottom pb-2 mb-3">4. Diagnóstico, Solución y Duración</h6>
+            <div class="row g-3 mb-3 small">
+                <div class="col-md-12">
+                    <strong>Causa raíz:</strong>
+                    <p class="bg-light border rounded p-2 mt-1 mb-0" th:text="${ticket.causaRaiz != null ? ticket.causaRaiz : 'Pendiente de documentación'}"></p>
+                </div>
+                <div class="col-md-12">
+                    <strong>Acciones correctivas:</strong>
+                    <p class="bg-light border rounded p-2 mt-1 mb-0" th:text="${ticket.accionesCorrectivas != null ? ticket.accionesCorrectivas : 'Pendiente de documentación'}"></p>
+                </div>
+                <div class="col-md-12">
+                    <strong>Pruebas posteriores:</strong>
+                    <p class="bg-light border rounded p-2 mt-1 mb-0" th:text="${ticket.pruebasPosteriores != null ? ticket.pruebasPosteriores : 'Pendiente de documentación'}"></p>
+                </div>
+                <div class="col-md-6">
+                    <div class="p-3 bg-light border rounded text-center">
+                        <span class="text-muted text-uppercase fw-bold d-block">Duración de interrupción</span>
+                        <span class="fs-5 fw-bold text-danger" th:text="${(ticket.duracionInterrupcionMinutos != null ? ticket.duracionInterrupcionMinutos : 0) + ' minutos'}"></span>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="p-3 bg-light border rounded text-center">
+                        <span class="text-muted text-uppercase fw-bold d-block">Duración de atención técnica</span>
+                        <span class="fs-5 fw-bold texto-primario-fesa" th:text="${(ticket.duracionAtencionMinutos != null ? ticket.duracionAtencionMinutos : 0) + ' minutos'}"></span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 5. Lecciones aprendidas, observaciones y encuesta -->
+            <h6 class="text-uppercase fw-bold texto-primario-fesa border-bottom pb-2 mb-3 mt-4">5. Clausura, Lecciones Aprendidas y Evaluación</h6>
+            <div class="mb-3 small">
+                <strong>Lecciones aprendidas:</strong>
+                <p class="bg-light border rounded p-2 mt-1 mb-0" th:text="${ticket.leccionesAprendidas != null ? ticket.leccionesAprendidas : 'Pendiente de cierre'}"></p>
+            </div>
+
+            <div class="row g-3 small">
+                <div class="col-md-6">
+                    <strong>Observaciones / Seguimiento (<span th:text="${#lists.size(comentarios)}">0</span>):</strong>
+                    <ul class="list-group list-group-flush border rounded mt-1" th:if="${!#lists.isEmpty(comentarios)}">
+                        <li class="list-group-item" th:each="c : ${comentarios}">
+                            <strong th:text="${c.usuarioNombre}"></strong>: <span th:text="${c.texto}"></span>
+                        </li>
+                    </ul>
+                    <p class="text-muted fst-italic mt-1 mb-0" th:if="${#lists.isEmpty(comentarios)}">Sin comentarios registrados.</p>
+                </div>
+                <div class="col-md-6">
+                    <strong>Evidencias adjuntas (<span th:text="${#lists.size(adjuntos)}">0</span>):</strong>
+                    <ul class="list-group list-group-flush border rounded mt-1" th:if="${!#lists.isEmpty(adjuntos)}">
+                        <li class="list-group-item" th:each="a : ${adjuntos}">
+                            <span th:text="${a.nombre}"></span> (<span th:text="${a.tamanoFormateado}"></span>)
+                        </li>
+                    </ul>
+                    <p class="text-muted fst-italic mt-1 mb-0" th:if="${#lists.isEmpty(adjuntos)}">Sin archivos adjuntos.</p>
+                </div>
+            </div>
+
+            <div class="mt-3 p-3 bg-light border rounded small" th:if="${encuesta != null}">
+                <strong>Evaluación del cliente:</strong>
+                <span class="text-warning fw-bold ms-1" th:text="${encuesta.estrellas + ' / 5 estrellas'}"></span>
+                <span th:if="${encuesta.comentario != null}" th:text="' — ' + ${encuesta.comentario}"></span>
+            </div>
+        </div>
+    </div>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>

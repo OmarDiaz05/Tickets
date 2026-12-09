@@ -3,6 +3,8 @@ package fes.proyecto.tickets.ptickets.webControllers;
 import java.util.List;
 import java.util.UUID;
 
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.lang.Nullable;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Controller;
@@ -16,10 +18,15 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import fes.proyecto.tickets.ptickets.businessLayer.AdjuntoBusinessLayer;
+import fes.proyecto.tickets.ptickets.businessLayer.ComentarioBusinessLayer;
+import fes.proyecto.tickets.ptickets.businessLayer.EncuestaBusinessLayer;
 import fes.proyecto.tickets.ptickets.businessLayer.TicketBusinessLayer;
 import fes.proyecto.tickets.ptickets.dtos.AceptarSolucionDtoIn;
 import fes.proyecto.tickets.ptickets.dtos.AdjuntoTicketDto;
 import fes.proyecto.tickets.ptickets.dtos.CambioEstadoDtoIn;
+import fes.proyecto.tickets.ptickets.dtos.EncuestaTicketDto;
+import fes.proyecto.tickets.ptickets.dtos.EncuestaTicketDtoIn;
 import fes.proyecto.tickets.ptickets.dtos.HistorialEstadoDto;
 import fes.proyecto.tickets.ptickets.dtos.RechazarSolucionDtoIn;
 import fes.proyecto.tickets.ptickets.dtos.TicketDto;
@@ -28,8 +35,9 @@ import fes.proyecto.tickets.ptickets.exceptions.AccesoDenegadoException;
 import fes.proyecto.tickets.ptickets.exceptions.ReglaNegocioException;
 import fes.proyecto.tickets.ptickets.exceptions.SolicitudInvalidaException;
 import fes.proyecto.tickets.ptickets.repositories.ICategoriaFallaRepository;
+import fes.proyecto.tickets.ptickets.repositories.IEstadoTicketRepository;
 import fes.proyecto.tickets.ptickets.repositories.IPrioridadRepository;
-import fes.proyecto.tickets.ptickets.businessLayer.AdjuntoBusinessLayer;
+import fes.proyecto.tickets.ptickets.repositories.IUsuarioRepository;
 import jakarta.validation.Valid;
 
 /**
@@ -48,16 +56,29 @@ public class TicketWebController {
     private final ICategoriaFallaRepository categoriaFallaRepository;
     private final IPrioridadRepository prioridadRepository;
     private final AdjuntoBusinessLayer adjuntoBusinessLayer;
+    private final EncuestaBusinessLayer encuestaBusinessLayer;
+    private final IEstadoTicketRepository estadoTicketRepository;
+    private final IUsuarioRepository usuarioRepository;
+    private final ComentarioBusinessLayer comentarioBusinessLayer;
 
+    @Autowired
     public TicketWebController(
             TicketBusinessLayer ticketBusinessLayer,
             ICategoriaFallaRepository categoriaFallaRepository,
             IPrioridadRepository prioridadRepository,
-            AdjuntoBusinessLayer adjuntoBusinessLayer) {
+            @Nullable AdjuntoBusinessLayer adjuntoBusinessLayer,
+            @Nullable EncuestaBusinessLayer encuestaBusinessLayer,
+            @Nullable IEstadoTicketRepository estadoTicketRepository,
+            @Nullable IUsuarioRepository usuarioRepository,
+            @Nullable ComentarioBusinessLayer comentarioBusinessLayer) {
         this.ticketBusinessLayer = ticketBusinessLayer;
         this.categoriaFallaRepository = categoriaFallaRepository;
         this.prioridadRepository = prioridadRepository;
         this.adjuntoBusinessLayer = adjuntoBusinessLayer;
+        this.encuestaBusinessLayer = encuestaBusinessLayer;
+        this.estadoTicketRepository = estadoTicketRepository;
+        this.usuarioRepository = usuarioRepository;
+        this.comentarioBusinessLayer = comentarioBusinessLayer;
     }
 
     @ModelAttribute
@@ -154,6 +175,8 @@ public class TicketWebController {
         List<TicketDto> tickets = ticketBusinessLayer.obtenerTodos();
         model.addAttribute("tickets", tickets);
         cargarCatalogos(model);
+        model.addAttribute("estados", estadoTicketRepository != null ? estadoTicketRepository.findAll() : List.of());
+        model.addAttribute("administradores", usuarioRepository != null ? usuarioRepository.findByRolAndActivoTrue("ADMIN") : List.of());
         return "tickets/admin";
     }
 
@@ -165,6 +188,10 @@ public class TicketWebController {
             model.addAttribute("ticket", ticket);
             model.addAttribute("historial", historial);
             model.addAttribute("adjuntos", adjuntoBusinessLayer != null ? adjuntoBusinessLayer.listarPorTicket(id) : List.of());
+            EncuestaTicketDto encuesta = encuestaBusinessLayer != null
+                    ? encuestaBusinessLayer.obtenerOpcionalPorTicketId(id).orElse(null)
+                    : null;
+            model.addAttribute("encuesta", encuesta);
             return "tickets/detalle";
         } catch (AccesoDenegadoException ex) {
             redirectAttributes.addFlashAttribute("error", ex.getMessage());
@@ -244,5 +271,78 @@ public class TicketWebController {
             redirectAttributes.addFlashAttribute("error", "Error inesperado al rechazar solución: " + ex.getMessage());
         }
         return "redirect:/tickets/" + id;
+    }
+
+    /**
+     * Pantalla dedicada de encuesta de satisfacción al cerrar el ticket (Punto 6.16).
+     */
+    @GetMapping("/{id}/encuesta")
+    public String vistaEncuesta(@PathVariable("id") int id, Model model, RedirectAttributes redirectAttributes) {
+        try {
+            TicketDto ticket = ticketBusinessLayer.obtenerPorId(id);
+            EncuestaTicketDto encuesta = encuestaBusinessLayer != null
+                    ? encuestaBusinessLayer.obtenerOpcionalPorTicketId(id).orElse(null)
+                    : null;
+            model.addAttribute("ticket", ticket);
+            model.addAttribute("encuesta", encuesta);
+            return "tickets/encuesta";
+        } catch (AccesoDenegadoException ex) {
+            redirectAttributes.addFlashAttribute("error", ex.getMessage());
+            return "redirect:/tickets/mis-tickets";
+        } catch (Exception ex) {
+            redirectAttributes.addFlashAttribute("error", ex.getMessage());
+            return "redirect:/tickets";
+        }
+    }
+
+    /**
+     * Registro web de la encuesta de satisfacción reutilizando EncuestaBusinessLayer (Puntos 6.13 y 6.16).
+     */
+    @PostMapping("/{id}/encuesta")
+    public String registrarEncuestaWeb(
+            @PathVariable("id") int id,
+            @RequestParam(value = "estrellas", required = false) Integer estrellas,
+            @RequestParam(value = "comentario", required = false) String comentario,
+            RedirectAttributes redirectAttributes) {
+        if (encuestaBusinessLayer == null) {
+            redirectAttributes.addFlashAttribute("error", "El servicio de encuestas no está disponible.");
+            return "redirect:/tickets/" + id;
+        }
+        try {
+            encuestaBusinessLayer.registrarEncuesta(id, new EncuestaTicketDtoIn(estrellas, comentario));
+            redirectAttributes.addFlashAttribute("mensaje",
+                    "Gracias por tu calificación. La encuesta de satisfacción fue registrada correctamente.");
+        } catch (ReglaNegocioException | SolicitudInvalidaException | AccesoDenegadoException ex) {
+            redirectAttributes.addFlashAttribute("error", ex.getMessage());
+        } catch (Exception ex) {
+            redirectAttributes.addFlashAttribute("error", "No se pudo registrar la encuesta: " + ex.getMessage());
+        }
+        return "redirect:/tickets/" + id;
+    }
+
+    /**
+     * Vista imprimible de reporte técnico del ticket equivalente al formato FESA-2026-001 (Punto 7.4).
+     */
+    @GetMapping("/{id}/reporte")
+    public String vistaReporte(@PathVariable("id") int id, Model model, RedirectAttributes redirectAttributes) {
+        try {
+            TicketDto ticket = ticketBusinessLayer.obtenerPorId(id);
+            List<HistorialEstadoDto> historial = ticketBusinessLayer.obtenerHistorialPorTicketId(id);
+            model.addAttribute("ticket", ticket);
+            model.addAttribute("historial", historial);
+            model.addAttribute("comentarios", comentarioBusinessLayer != null ? comentarioBusinessLayer.listarPorTicket(id) : List.of());
+            model.addAttribute("adjuntos", adjuntoBusinessLayer != null ? adjuntoBusinessLayer.listarPorTicket(id) : List.of());
+            EncuestaTicketDto encuesta = encuestaBusinessLayer != null
+                    ? encuestaBusinessLayer.obtenerOpcionalPorTicketId(id).orElse(null)
+                    : null;
+            model.addAttribute("encuesta", encuesta);
+            return "tickets/reporte";
+        } catch (AccesoDenegadoException ex) {
+            redirectAttributes.addFlashAttribute("error", ex.getMessage());
+            return "redirect:/tickets/mis-tickets";
+        } catch (Exception ex) {
+            redirectAttributes.addFlashAttribute("error", ex.getMessage());
+            return "redirect:/tickets";
+        }
     }
 }
