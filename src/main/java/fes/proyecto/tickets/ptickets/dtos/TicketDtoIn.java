@@ -37,8 +37,8 @@ public class TicketDtoIn {
     @Schema(description = "Descripción detallada del problema o síntomas detectados", example = "Pérdida de conectividad intermitente con el servidor DNS")
     private String descripcion;
 
-    @NotNull(message = "La fecha y hora en que inició la falla es obligatoria")
-    @PastOrPresent(message = "La fecha de inicio no puede ser futura")
+    @NotNull(message = "La fecha desde cuándo ocurre la falla es obligatoria")
+    @PastOrPresent(message = "La fecha desde cuándo ocurre la falla no puede ser futura")
     @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE_TIME)
     private LocalDateTime desdeCuando;
 

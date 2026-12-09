@@ -3,6 +3,7 @@ package fes.proyecto.tickets.ptickets.controllers;
 import java.util.List;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.lang.Nullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -24,6 +25,7 @@ import fes.proyecto.tickets.ptickets.dtos.IdDto;
 import fes.proyecto.tickets.ptickets.dtos.UsuarioDto;
 import fes.proyecto.tickets.ptickets.dtos.UsuarioDtoIn;
 import fes.proyecto.tickets.ptickets.dtos.VerificarCorreoDtoIn;
+import fes.proyecto.tickets.ptickets.exceptions.ReglaNegocioException;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -44,7 +46,7 @@ public class UsuarioController {
     @Autowired
     public UsuarioController(
             UsuarioBusinessLayer businessLayer,
-            VerificacionCorreoBusinessLayer verificacionCorreoBusinessLayer) {
+            @Nullable VerificacionCorreoBusinessLayer verificacionCorreoBusinessLayer) {
         this.usuarioBusinessLayer = businessLayer;
         this.verificacionCorreoBusinessLayer = verificacionCorreoBusinessLayer;
     }
@@ -108,6 +110,9 @@ public class UsuarioController {
     })
     @PostMapping("/usuarios/verificar-correo")
     public ResponseEntity<IdDto> verificarCorreo(@Valid @RequestBody VerificarCorreoDtoIn dtoIn) {
+        if (verificacionCorreoBusinessLayer == null) {
+            throw new ReglaNegocioException("El servicio de verificación de correo no está disponible.");
+        }
         return ResponseEntity.ok(verificacionCorreoBusinessLayer.verificarCodigo(dtoIn.getEmail(), dtoIn.getCodigo()));
     }
 
@@ -127,6 +132,9 @@ public class UsuarioController {
     public ResponseEntity<IdDto> reenviarCodigo(
             @Parameter(description = "Correo registrado del usuario", example = "cliente@aragon.unam.mx")
             @RequestParam("email") String email) {
+        if (verificacionCorreoBusinessLayer == null) {
+            throw new ReglaNegocioException("El servicio de verificación de correo no está disponible.");
+        }
         return ResponseEntity.ok(verificacionCorreoBusinessLayer.reenviarCodigo(email));
     }
 

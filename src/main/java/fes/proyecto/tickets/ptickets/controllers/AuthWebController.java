@@ -5,6 +5,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.lang.Nullable;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -34,7 +35,7 @@ public class AuthWebController {
     @Autowired
     public AuthWebController(
             UsuarioBusinessLayer usuarioBusinessLayer,
-            VerificacionCorreoBusinessLayer verificacionCorreoBusinessLayer) {
+            @Nullable VerificacionCorreoBusinessLayer verificacionCorreoBusinessLayer) {
         this.usuarioBusinessLayer = usuarioBusinessLayer;
         this.verificacionCorreoBusinessLayer = verificacionCorreoBusinessLayer;
     }
@@ -124,6 +125,11 @@ public class AuthWebController {
             @RequestParam("email") String email,
             @RequestParam("codigo") String codigo,
             Model model) {
+        if (verificacionCorreoBusinessLayer == null) {
+            model.addAttribute("email", email);
+            model.addAttribute("mensajeError", "El servicio de verificación de correo no está disponible.");
+            return "verificar-correo";
+        }
         try {
             verificacionCorreoBusinessLayer.verificarCodigo(email, codigo);
             return "redirect:/login?registrado=verificado";
@@ -136,6 +142,11 @@ public class AuthWebController {
 
     @PostMapping("/verificar-correo/reenviar")
     public String procesarReenviarCodigo(@RequestParam("email") String email, Model model) {
+        if (verificacionCorreoBusinessLayer == null) {
+            model.addAttribute("email", email);
+            model.addAttribute("mensajeError", "El servicio de verificación de correo no está disponible.");
+            return "verificar-correo";
+        }
         try {
             IdDto res = verificacionCorreoBusinessLayer.reenviarCodigo(email);
             model.addAttribute("email", email);
