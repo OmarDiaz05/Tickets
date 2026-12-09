@@ -109,4 +109,5 @@ El `Dockerfile` multi-stage incluido es compatible con plataformas de contenedor
    - `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` (credenciales de Neon PostgreSQL)
    - `SPRING_PROFILES_ACTIVE=prod` (o `demo` únicamente para exposición académica)
    - `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_HABILITADO`
+   - `APP_SEED_CLIENTE_PASSWORD`, `APP_SEED_ADMIN_PASSWORD`, `APP_DEMO_CLIENTE_PASSWORD`, `APP_DEMO_ADMIN_PASSWORD` (solo si se usan los usuarios de prueba o el perfil `demo`; sin valor, esos usuarios no se crean)
 3. Montar un disco persistente en `/app/uploads` y configurar `UPLOAD_DIR=/app/uploads` si se requiere conservar adjuntos entre reinicios del servicio.

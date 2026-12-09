@@ -96,7 +96,7 @@ public class UsuarioController {
         return ResponseEntity.status(status).body(resultado.idDto());
     }
 
-    @Operation(summary = "Verificar correo electrónico (Apartado 6.3)",
+    @Operation(summary = "Verificar correo electrónico",
         description = "Valida el código de 6 dígitos enviado al correo del usuario. Bloquea temporalmente tras 5 intentos fallidos.")
     @ApiResponses({
         @ApiResponse(responseCode = "200", description = "Correo verificado exitosamente",
@@ -116,7 +116,7 @@ public class UsuarioController {
         return ResponseEntity.ok(verificacionCorreoBusinessLayer.verificarCodigo(dtoIn.getEmail(), dtoIn.getCodigo()));
     }
 
-    @Operation(summary = "Reenviar código de verificación (Apartado 6.4)",
+    @Operation(summary = "Reenviar código de verificación",
         description = "Genera y envía un nuevo código de 6 dígitos respetando el tiempo mínimo de espera entre envíos.")
     @ApiResponses({
         @ApiResponse(responseCode = "200", description = "Código reenviado exitosamente",

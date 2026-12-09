@@ -126,7 +126,8 @@ class SecurityConfigTest {
         MockHttpSession sesion = (MockHttpSession) iniciarSesion().getRequest().getSession(false);
         assertNotNull(sesion);
 
-        mockMvc.perform(get("/api/v1/usuarios").session(sesion))
+        // El listado de usuarios es solo para ADMIN; un CLIENTE con sesión consulta su propio id
+        mockMvc.perform(get("/api/v1/usuarios/{id}", 10).session(sesion))
                 .andExpect(status().isOk());
     }
 

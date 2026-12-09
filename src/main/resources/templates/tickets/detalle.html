@@ -5,7 +5,6 @@
 
 <div th:replace="~{fragments/navbar :: navbar}"></div>
 
-<!-- Contenedor de avisos en pantalla (Punto 6.16) -->
 <div class="toast-container position-fixed bottom-0 end-0 p-3" id="contenedorToasts" style="z-index: 1090;" aria-live="polite" aria-atomic="true"></div>
 
 <main class="container py-4 contenido-principal">
@@ -198,7 +197,6 @@
                 </div>
             </div>
 
-            <!-- Encuesta de Satisfacción al cerrar el ticket (Puntos 6.13 y 6.16) -->
             <div th:if="${ticket.estadoNombre == 'Cerrado'}" id="bloqueEncuesta" class="card shadow-sm border-0 mb-4 rounded-3 border-start border-warning border-4">
                 <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
                     <h5 class="fw-bold m-0 text-dark">
@@ -271,7 +269,6 @@
                 </div>
             </div>
 
-            <!-- Evidencias y Archivos Adjuntos (Puntos 6.7, 6.8 y 6.15) -->
             <div class="card card-fesa mb-4">
                 <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
                     <h5 class="fw-bold m-0 text-dark">
@@ -302,7 +299,6 @@
                             </div>
                         </div>
 
-                        <!-- Vista previa local antes de subir (Punto 6.15) -->
                         <div id="vistaPreviaLocalAdjunto" class="mt-3 p-2 border rounded bg-light d-none">
                             <div class="d-flex align-items-center gap-3">
                                 <img id="imgPreviaLocalAdjunto" src="" alt="Vista previa local" class="rounded border d-none" style="max-height: 84px; max-width: 120px; object-fit: cover;">
@@ -358,7 +354,6 @@
                 </div>
             </div>
 
-            <!-- Hilo de Comentarios sin recargar página (Puntos 6.9, 6.10, 6.15 y 6.16) -->
             <div class="card card-fesa mb-4">
                 <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
                     <h5 class="fw-bold m-0 text-dark">
@@ -401,7 +396,6 @@
                 </div>
             </div>
 
-            <!-- Historial Cronológico de Estados (Apartado 5.6) -->
             <div class="card card-fesa overflow-hidden">
                 <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
                     <h5 class="fw-bold m-0 text-dark">
@@ -443,7 +437,6 @@
 
         </div>
 
-        <!-- Columna Derecha: Acciones y Cambio de Estado (Apartado 5.5, 5.10 y 5.11) -->
         <div class="col-lg-4">
             <div class="card card-fesa mb-4 sticky-top sidebar-acciones-sticky" style="top: 20px;">
                 <div class="card-header bg-white py-3 border-bottom">
@@ -472,19 +465,16 @@
                         </div>
                     </div>
 
-                    <!-- Caso 2a: Ticket en Resuelto (Acciones exclusivas del Cliente según 5.11) -->
                     <div th:if="${ticket.estadoNombre == 'Resuelto' and !esAdmin}" class="d-grid gap-2">
                         <div class="alert alert-info small mb-3">
                             <i class="bi bi-info-circle-fill me-1"></i>
                             El ticket ha sido marcado como <strong>Resuelto</strong> por el soporte técnico. Por favor confirme si la solución funciona.
                         </div>
 
-                        <!-- Botón Aceptar Solución (5.11) -->
                         <button type="button" class="btn btn-success fw-bold py-2 shadow-sm" data-bs-toggle="modal" data-bs-target="#modalAceptarSolucion">
                             <i class="bi bi-check-lg me-1"></i> Aceptar Solución y Cerrar Ticket
                         </button>
 
-                        <!-- Botón Rechazar Solución (5.11) -->
                         <button type="button" class="btn btn-outline-danger fw-bold py-2" data-bs-toggle="modal" data-bs-target="#modalRechazarSolucion">
                             <i class="bi bi-x-lg me-1"></i> Rechazar Solución (Reabrir a En proceso)
                         </button>
@@ -496,7 +486,6 @@
                         El ticket está en estado <strong>Resuelto</strong>. En espera de que el cliente titular acepte o rechace la solución.
                     </div>
 
-                    <!-- Caso 3a: Cambio de Estado por Administrador (Apartado 5.5 y 5.10) -->
                     <div th:if="${esAdmin and ticket.estadoNombre != 'Cerrado' and ticket.estadoNombre != 'Resuelto'}">
                         <label class="form-label fw-bold small text-uppercase text-muted">Siguiente Transición Permitida</label>
                         <p class="small text-muted mb-3">Seleccione el nuevo estado de acuerdo con la tabla de transiciones:</p>
@@ -528,7 +517,6 @@
 
 <footer th:replace="~{fragments/layout :: footerSinJs}"></footer>
 
-<!-- Modal Vista Previa de Imagen (Punto 6.15) -->
 <div class="modal fade" id="modalVistaPreviaImagen" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered">
         <div class="modal-content border-0 shadow">
@@ -566,7 +554,6 @@
                         Se cambiará el estado de <span class="badge bg-secondary" th:text="${ticket.estadoNombre}">Actual</span> a <span class="badge bg-primary" id="badgeModalDestino">Nuevo</span>.
                     </p>
 
-                    <!-- Sección: Motivo de Pausa (Apartado 5.5 y 5.10) -->
                     <div id="seccionPausa" class="d-none">
                         <div class="alert alert-warning small">
                             <i class="bi bi-exclamation-triangle-fill me-1"></i>
@@ -578,11 +565,10 @@
                         </div>
                     </div>
 
-                    <!-- Sección: Campos de Resolución (Apartado 5.7) -->
                     <div id="seccionResuelto" class="d-none">
                         <div class="alert alert-info small">
                             <i class="bi bi-info-circle-fill me-1"></i>
-                            <strong>Apartado 5.7:</strong> Debe documentar la causa raíz, acciones y pruebas para resolver.
+                            <strong>Importante:</strong> Debe documentar la causa raíz, acciones y pruebas para resolver.
                         </div>
                         <div class="mb-3">
                             <label class="form-label fw-bold">Causa Raíz <span class="text-danger">*</span></label>
@@ -767,7 +753,7 @@ function abrirVistaPreviaImagen(urlVista, nombre, urlDescarga) {
     }
 
     /**
-     * Aviso visual en pantalla mediante Bootstrap Toast (Punto 6.16).
+     * Aviso visual en pantalla mediante Bootstrap Toast.
      */
     function mostrarAviso(titulo, mensaje, tipo = 'primary', conBotonRecarga = false) {
         const contenedor = document.getElementById('contenedorToasts');
@@ -808,7 +794,7 @@ function abrirVistaPreviaImagen(urlVista, nombre, urlDescarga) {
         toast.show();
     }
 
-    // ---------- Adjuntos con vista previa local y subida por fetch (Punto 6.15) ----------
+    // ---------- Adjuntos con vista previa local y subida por fetch ----------
 
     function limpiarPreviaAdjunto() {
         const input = document.getElementById('inputArchivoAdjunto');
@@ -879,7 +865,7 @@ function abrirVistaPreviaImagen(urlVista, nombre, urlDescarga) {
         }
     }
 
-    // ---------- Chat automático sin recargar página (Puntos 6.15 y 6.16) ----------
+    // ---------- Chat automático sin recargar página ----------
 
     function limpiarPreviaChat() {
         const input = document.getElementById('archivoComentario');
@@ -969,7 +955,7 @@ function abrirVistaPreviaImagen(urlVista, nombre, urlDescarga) {
         }
     }
 
-    // ---------- Verificación periódica de cambio de estado (Punto 6.16) ----------
+    // ---------- Verificación periódica de cambio de estado ----------
 
     async function verificarCambioEstado() {
         if (!TICKET_ID || document.hidden) return;
@@ -998,7 +984,7 @@ function abrirVistaPreviaImagen(urlVista, nombre, urlDescarga) {
         }
     }
 
-    // ---------- Encuesta de satisfacción inline por fetch (Punto 6.16) ----------
+    // ---------- Encuesta de satisfacción inline por fetch ----------
 
     function inicializarEncuestaInline() {
         const form = document.getElementById('formEncuestaInline');
@@ -1114,7 +1100,7 @@ function abrirVistaPreviaImagen(urlVista, nombre, urlDescarga) {
             mostrarAviso('Actualización', flashOk.innerText.trim(), 'success');
         }
 
-        // Vista previa local del adjunto principal (Punto 6.15)
+        // Vista previa local del adjunto principal
         const inputAdj = document.getElementById('inputArchivoAdjunto');
         const btnLimpiarAdj = document.getElementById('btnLimpiarPreviaAdjunto');
         if (btnLimpiarAdj) btnLimpiarAdj.addEventListener('click', limpiarPreviaAdjunto);
@@ -1162,7 +1148,7 @@ function abrirVistaPreviaImagen(urlVista, nombre, urlDescarga) {
             });
         }
 
-        // Subida de adjuntos sin recargar página vía fetch (Punto 6.15)
+        // Subida de adjuntos sin recargar página vía fetch
         const formAdj = document.getElementById('formSubirAdjunto');
         if (formAdj) {
             formAdj.addEventListener('submit', async (e) => {
@@ -1244,7 +1230,7 @@ function abrirVistaPreviaImagen(urlVista, nombre, urlDescarga) {
             });
         }
 
-        // Envío de comentario sin recargar página vía fetch (Punto 6.15)
+        // Envío de comentario sin recargar página vía fetch
         const formChat = document.getElementById('formComentarioChat');
         if (formChat) {
             formChat.addEventListener('submit', async (e) => {
@@ -1297,7 +1283,7 @@ function abrirVistaPreviaImagen(urlVista, nombre, urlDescarga) {
             });
         }
 
-        // Estados de carga al enviar formularios de cambio de estado, aceptar o rechazar solución (Punto 7.3)
+        // Estados de carga al enviar formularios de cambio de estado, aceptar o rechazar solución
         document.querySelectorAll('#formModalEstado, #modalAceptarSolucion form, #modalRechazarSolucion form').forEach(formAccion => {
             formAccion.addEventListener('submit', () => {
                 const btnSubmit = formAccion.querySelector('button[type="submit"]');
@@ -1308,7 +1294,7 @@ function abrirVistaPreviaImagen(urlVista, nombre, urlDescarga) {
             });
         });
 
-        // Actualización automática periódica de chat y estado (Puntos 6.15 y 6.16)
+        // Actualización automática periódica de chat y estado
         setInterval(() => {
             if (!document.hidden) {
                 cargarComentarios(true, true);

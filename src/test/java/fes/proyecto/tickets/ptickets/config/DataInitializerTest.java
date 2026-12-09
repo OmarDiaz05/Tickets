@@ -54,7 +54,55 @@ class DataInitializerTest {
             categoriaFallaRepository, 
             numeroEmpleadoRepository, 
             usuarioRepository,
-            passwordEncoder);
+            passwordEncoder,
+            "clave-cliente-prueba",
+            "clave-admin-prueba");
+    }
+
+    @Test
+    void run_SinVariablesDeContrasena_NoCreaUsuariosPeroCargaCatalogos() {
+        DataInitializer sinPasswords = new DataInitializer(
+            rolRepository,
+            estadoTicketRepository,
+            prioridadRepository,
+            categoriaFallaRepository,
+            numeroEmpleadoRepository,
+            usuarioRepository,
+            passwordEncoder,
+            "",
+            null);
+        when(rolRepository.count()).thenReturn(0L);
+        when(estadoTicketRepository.count()).thenReturn(0L);
+        when(prioridadRepository.count()).thenReturn(0L);
+        when(categoriaFallaRepository.count()).thenReturn(0L);
+        when(numeroEmpleadoRepository.count()).thenReturn(0L);
+        when(usuarioRepository.existsByEmail(anyString())).thenReturn(false);
+
+        sinPasswords.run();
+
+        verify(rolRepository, times(1)).saveAll(anyList());
+        verify(estadoTicketRepository, times(1)).saveAll(anyList());
+        verify(prioridadRepository, times(1)).saveAll(anyList());
+        verify(categoriaFallaRepository, times(1)).saveAll(anyList());
+        verify(numeroEmpleadoRepository, times(1)).saveAll(anyList());
+        verify(usuarioRepository, never()).save(any(Usuario.class));
+        verify(passwordEncoder, never()).encode(anyString());
+    }
+
+    @Test
+    void run_ConVariables_CodificaLaContrasenaDelEntorno() {
+        when(rolRepository.count()).thenReturn(2L);
+        when(estadoTicketRepository.count()).thenReturn(6L);
+        when(prioridadRepository.count()).thenReturn(4L);
+        when(categoriaFallaRepository.count()).thenReturn(5L);
+        when(numeroEmpleadoRepository.count()).thenReturn(5L);
+        when(usuarioRepository.existsByEmail(anyString())).thenReturn(false);
+        when(passwordEncoder.encode(anyString())).thenReturn("hashed_pass");
+
+        dataInitializer.run();
+
+        verify(passwordEncoder).encode("clave-cliente-prueba");
+        verify(passwordEncoder).encode("clave-admin-prueba");
     }
 
     @Test

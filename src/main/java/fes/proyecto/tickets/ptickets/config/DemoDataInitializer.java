@@ -3,9 +3,11 @@ package fes.proyecto.tickets.ptickets.config;
 import java.time.LocalDateTime;
 import java.time.Year;
 import java.util.List;
+import java.util.Optional;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.annotation.Profile;
 import org.springframework.context.event.EventListener;
@@ -50,6 +52,11 @@ public class DemoDataInitializer {
     private final IComentarioTicketRepository comentarioRepository;
     private final IEncuestaTicketRepository encuestaRepository;
     private final PasswordEncoder passwordEncoder;
+    // Contraseñas en texto plano tomadas del entorno (.env); nunca se escriben en el log
+    private final String passwordSeedCliente;
+    private final String passwordSeedAdmin;
+    private final String passwordDemoCliente;
+    private final String passwordDemoAdmin;
 
     public DemoDataInitializer(
             IUsuarioRepository usuarioRepository,
@@ -60,7 +67,11 @@ public class DemoDataInitializer {
             IHistorialEstadoRepository historialRepository,
             IComentarioTicketRepository comentarioRepository,
             IEncuestaTicketRepository encuestaRepository,
-            PasswordEncoder passwordEncoder) {
+            PasswordEncoder passwordEncoder,
+            @Value("${app.seed.cliente-password:}") String passwordSeedCliente,
+            @Value("${app.seed.admin-password:}") String passwordSeedAdmin,
+            @Value("${app.demo.cliente-password:}") String passwordDemoCliente,
+            @Value("${app.demo.admin-password:}") String passwordDemoAdmin) {
         this.usuarioRepository = usuarioRepository;
         this.categoriaRepository = categoriaRepository;
         this.prioridadRepository = prioridadRepository;
@@ -70,6 +81,10 @@ public class DemoDataInitializer {
         this.comentarioRepository = comentarioRepository;
         this.encuestaRepository = encuestaRepository;
         this.passwordEncoder = passwordEncoder;
+        this.passwordSeedCliente = passwordSeedCliente;
+        this.passwordSeedAdmin = passwordSeedAdmin;
+        this.passwordDemoCliente = passwordDemoCliente;
+        this.passwordDemoAdmin = passwordDemoAdmin;
     }
 
     @EventListener(ApplicationReadyEvent.class)
@@ -81,17 +96,27 @@ public class DemoDataInitializer {
         }
 
         Usuario cliente1 = obtenerOCrearUsuario(
-                "Cliente Fijo de Prueba", "cliente.fijo@aragon.unam.mx", "Password123",
+                "Cliente Fijo de Prueba", "cliente.fijo@aragon.unam.mx",
+                passwordSeedCliente, "APP_SEED_CLIENTE_PASSWORD",
                 "CLIENTE", null, "5512345678", "guid-cliente-fijo-001");
         Usuario cliente2 = obtenerOCrearUsuario(
-                "Usuario Demo Laboratorios", "cliente.demo@aragon.unam.mx", "DemoPass123",
+                "Usuario Demo Laboratorios", "cliente.demo@aragon.unam.mx",
+                passwordDemoCliente, "APP_DEMO_CLIENTE_PASSWORD",
                 "CLIENTE", null, "5511002200", "guid-cliente-demo-002");
         Usuario admin1 = obtenerOCrearUsuario(
-                "Administrador Fijo de Prueba", "admin.fijo@aragon.unam.mx", "AdminPass123",
+                "Administrador Fijo de Prueba", "admin.fijo@aragon.unam.mx",
+                passwordSeedAdmin, "APP_SEED_ADMIN_PASSWORD",
                 "ADMIN", "100000000", "5587654321", "guid-admin-fijo-001");
         Usuario admin2 = obtenerOCrearUsuario(
-                "Soporte Redes Demo", "admin.demo@aragon.unam.mx", "AdminDemo123",
+                "Soporte Redes Demo", "admin.demo@aragon.unam.mx",
+                passwordDemoAdmin, "APP_DEMO_ADMIN_PASSWORD",
                 "ADMIN", "100000008", "5588009900", "guid-admin-demo-002");
+
+        // Los tickets de demostración necesitan a los 4 usuarios
+        if (cliente1 == null || cliente2 == null || admin1 == null || admin2 == null) {
+            log.warn("DemoDataInitializer: no se cargan los tickets de demostración porque falta al menos un usuario de demo.");
+            return;
+        }
 
         EstadoTicket abierto = estadoRepository.findByNombreIgnoreCase("Abierto").orElseThrow();
         EstadoTicket registrado = estadoRepository.findByNombreIgnoreCase("Registrado").orElseThrow();
@@ -229,9 +254,22 @@ public class DemoDataInitializer {
         log.info("DemoDataInitializer: se cargaron 6 tickets sintéticos de demostración y 2 encuestas.");
     }
 
+    /**
+     * Devuelve el usuario si ya existe; si no, lo crea con la contraseña tomada
+     * del entorno. Si la variable no está definida, no lo crea y devuelve null.
+     */
     private Usuario obtenerOCrearUsuario(
-            String nombre, String email, String rawPass, String rol, String numEmp, String tel, String guid) {
-        return usuarioRepository.findByEmail(email).orElseGet(() -> {
+            String nombre, String email, String rawPass, String variableEntorno,
+            String rol, String numEmp, String tel, String guid) {
+        Optional<Usuario> existente = usuarioRepository.findByEmail(email);
+        if (existente.isPresent()) {
+            return existente.get();
+        }
+        if (rawPass == null || rawPass.isBlank()) {
+            log.warn("DemoDataInitializer: no se creó el usuario {}: falta la variable {}.", email, variableEntorno);
+            return null;
+        }
+        return existente.orElseGet(() -> {
             Usuario u = new Usuario();
             u.setNombre(nombre);
             u.setEmail(email);

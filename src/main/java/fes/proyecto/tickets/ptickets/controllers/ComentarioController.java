@@ -23,7 +23,7 @@ import jakarta.validation.Valid;
 
 @RestController
 @RequestMapping("/api/v1")
-@Tag(name = "Comentarios", description = "Hilo de comentarios y evidencias adjuntas en tiempo real (Puntos 6.9 y 6.10)")
+@Tag(name = "Comentarios", description = "Hilo de comentarios y evidencias adjuntas en tiempo real")
 public class ComentarioController {
 
     private final ComentarioBusinessLayer comentarioBusinessLayer;
@@ -32,14 +32,14 @@ public class ComentarioController {
         this.comentarioBusinessLayer = comentarioBusinessLayer;
     }
 
-    @Operation(summary = "Listar hilo de comentarios del ticket (Punto 6.9)",
+    @Operation(summary = "Listar hilo de comentarios del ticket",
             description = "Devuelve los comentarios ordenados cronológicamente junto con su archivo adjunto si existe.")
     @GetMapping("/tickets/{ticketId}/comentarios")
     public ResponseEntity<List<ComentarioTicketDto>> listarComentarios(@PathVariable("ticketId") int ticketId) {
         return ResponseEntity.ok(comentarioBusinessLayer.listarPorTicket(ticketId));
     }
 
-    @Operation(summary = "Publicar comentario con archivo adjunto opcional (Puntos 6.9 y 6.10)",
+    @Operation(summary = "Publicar comentario con archivo adjunto opcional",
             description = "Permite enviar un comentario y opcionalmente adjuntar una captura (ping, ipconfig) o PDF.")
     @PostMapping(value = "/tickets/{ticketId}/comentarios", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<ComentarioTicketDto> crearComentarioConAdjunto(

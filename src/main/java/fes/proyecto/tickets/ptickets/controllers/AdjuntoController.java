@@ -34,7 +34,7 @@ public class AdjuntoController {
         this.adjuntoBusinessLayer = adjuntoBusinessLayer;
     }
 
-    @Operation(summary = "Subir archivo adjunto a un ticket (Punto 6.8)",
+    @Operation(summary = "Subir archivo adjunto a un ticket",
             description = "Permite adjuntar imágenes (JPG, PNG, WEBP, GIF), PDF o archivos de configuración (.txt, .cfg, .log) de hasta 5 MB.")
     @PostMapping(value = "/tickets/{ticketId}/adjuntos", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<AdjuntoTicketDto> subirAdjunto(

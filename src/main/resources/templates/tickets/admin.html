@@ -5,7 +5,6 @@
 
 <div th:replace="~{fragments/navbar :: navbar}"></div>
 
-<!-- Avisos visuales en pantalla (Punto 7.3) -->
 <div class="toast-container position-fixed bottom-0 end-0 p-3" id="contenedorToastsAdmin" style="z-index: 1090;" aria-live="polite" aria-atomic="true"></div>
 
 <main class="container-fluid px-3 px-md-4 py-4 contenido-principal">
@@ -99,7 +98,6 @@
         </div>
     </div>
 
-    <!-- Sección de Gráficas con Chart.js (Punto 7.2) -->
     <section id="seccionGraficasAdmin" class="row g-3 mb-4" aria-label="Gráficas de indicadores">
         <div class="col-lg-6">
             <div class="card card-fesa h-100">
@@ -150,7 +148,6 @@
         </div>
     </section>
 
-    <!-- Barra de Filtros Sin Recargar la Página vía fetch a /api/v1/tickets (Punto 7.3) -->
     <div class="card card-fesa mb-4">
         <div class="card-body p-3">
             <div class="row g-3 align-items-end">
@@ -276,7 +273,6 @@
             </table>
         </div>
 
-        <!-- Paginación sin recargar (Punto 7.3) -->
         <div id="barraPaginacionAdmin" class="card-footer bg-white d-flex flex-wrap justify-content-between align-items-center gap-2 py-2 px-3 d-none">
             <small class="text-muted" id="infoPaginacionAdmin">Página 1 de 1</small>
             <div class="btn-group btn-group-sm">
@@ -367,7 +363,7 @@ function formatearFechaIso(iso) {
     return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-// ---------- Gráficas Chart.js con datos reales (Punto 7.2) ----------
+// ---------- Gráficas Chart.js con datos reales ----------
 
 async function cargarGraficaEstados() {
     const indicador = document.getElementById('cargandoGraficaEstados');
@@ -527,7 +523,7 @@ function renderizarGraficaEncuestas() {
     }
 }
 
-// ---------- Filtros reales sin recargar vía fetch a /api/v1/tickets (Punto 7.3) ----------
+// ---------- Filtros reales sin recargar vía fetch a /api/v1/tickets ----------
 
 async function consultarTicketsServidor(pagina = 0) {
     const estadoId = document.getElementById('filtroEstado').value;

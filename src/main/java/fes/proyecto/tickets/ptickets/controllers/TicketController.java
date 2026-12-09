@@ -156,7 +156,7 @@ public class TicketController {
         return ResponseEntity.ok(ticketBusinessLayer.obtenerMisTickets());
     }
 
-    @Operation(summary = "Conteo de tickets por estado (Punto 7.2)",
+    @Operation(summary = "Conteo de tickets por estado",
         description = "Solo para administradores. Devuelve la cantidad real de tickets activos agrupados por estado para las gráficas del panel.")
     @ApiResponses({
         @ApiResponse(responseCode = "200", description = "Conteo por estado obtenido exitosamente"),
@@ -211,7 +211,7 @@ public class TicketController {
     }
 
     @Operation(
-        summary = "Obtener reporte técnico consolidado del ticket (Punto 7.4)",
+        summary = "Obtener reporte técnico consolidado del ticket",
         description = "Genera el reporte técnico completo equivalente al formato FESA-2026-001: datos generales, diagnóstico, tiempos, bitácora por etapa, comentarios, adjuntos y encuesta."
     )
     @ApiResponses({
@@ -244,7 +244,7 @@ public class TicketController {
     }
 
     @Operation(
-        summary = "Apartado 5.11 — Aceptar solución del ticket (Cliente)",
+        summary = "Aceptar solución del ticket (Cliente)",
         description = "Permite al cliente titular confirmar la solución recibida, pasando el ticket de 'Resuelto' a 'Cerrado', registrando lecciones aprendidas y habilitando la encuesta de satisfacción para la siguiente fase."
     )
     @ApiResponses({
@@ -267,7 +267,7 @@ public class TicketController {
     }
 
     @Operation(
-        summary = "Apartado 5.11 — Rechazar solución del ticket (Cliente)",
+        summary = "Rechazar solución del ticket (Cliente)",
         description = "Permite al cliente titular rechazar la solución de una falla no resuelta, regresando el ticket de 'Resuelto' a 'En proceso' con un motivo obligatorio."
     )
     @ApiResponses({

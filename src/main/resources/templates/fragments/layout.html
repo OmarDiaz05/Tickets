@@ -29,7 +29,6 @@
     </div>
 </nav>
 
-<!-- Insignia unificada de Estado (Punto 7.1) -->
 <span th:fragment="badgeEstado(estado)"
       th:class="${estado == 'Abierto' ? 'badge-estado badge-estado-abierto'
         : (estado == 'Registrado' ? 'badge-estado badge-estado-registrado'
@@ -39,7 +38,6 @@
         : (estado == 'Cerrado' ? 'badge-estado badge-estado-cerrado' : 'badge-estado badge-estado-pausa')))))}"
       th:text="${estado != null ? estado : 'Sin estado'}">Abierto</span>
 
-<!-- Insignia unificada de Prioridad (Punto 7.1) -->
 <span th:fragment="badgePrioridad(prioridad)"
       th:class="${prioridad == 'Crítica' ? 'badge-prioridad badge-prioridad-critica'
         : (prioridad == 'Alta' ? 'badge-prioridad badge-prioridad-alta'

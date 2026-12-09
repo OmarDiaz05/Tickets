@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "b1b704c3-1d22-48ec-9f5b-6f17e3f8a001",
     "name": "PTickets - 01 CRUD Usuarios",
-    "description": "Colección de pruebas automatizadas para el módulo CRUD de Usuarios de PTickets (Sistema de Tickets de Atención a Fallas). Diseñada para ejecución secuencial mediante Postman Collection Runner.",
+    "description": "Colección de pruebas automatizadas para el módulo CRUD de Usuarios de PTickets (Sistema de Tickets de Atención a Fallas). Diseñada para ejecución secuencial mediante Postman Collection Runner. Antes de ejecutarla, captura en las variables de colección passwordCliente y passwordAdmin los valores de APP_SEED_CLIENTE_PASSWORD y APP_SEED_ADMIN_PASSWORD de tu .env.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -35,6 +35,18 @@
       "key": "misTicketsTotal",
       "value": "",
       "type": "string"
+    },
+    {
+      "key": "passwordCliente",
+      "value": "",
+      "type": "string",
+      "description": "Contraseña del cliente fijo: el valor de APP_SEED_CLIENTE_PASSWORD de tu .env"
+    },
+    {
+      "key": "passwordAdmin",
+      "value": "",
+      "type": "string",
+      "description": "Contraseña del administrador fijo: el valor de APP_SEED_ADMIN_PASSWORD de tu .env"
     }
   ],
   "item": [
@@ -74,7 +86,7 @@
         ],
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"nombre\": \"Romeo\",\n  \"email\": \"romeo@aragon.unam.mx\",\n  \"password\": \"RomeoPass123\",\n  \"rol\": \"CLIENTE\",\n  \"guid\": \"guid-romeo-001\"\n}"
+          "raw": "{\n  \"nombre\": \"Romeo\",\n  \"email\": \"romeo@aragon.unam.mx\",\n  \"password\": \"{{passwordCliente}}\",\n  \"rol\": \"CLIENTE\",\n  \"guid\": \"guid-romeo-001\"\n}"
         },
         "url": {
           "raw": "{{baseUrl}}/api/v1/usuarios",
@@ -127,7 +139,7 @@
         ],
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"nombre\": \"Ing. Carlos Ruiz\",\n  \"email\": \"carlos.admin@aragon.unam.mx\",\n  \"password\": \"AdminPass123\",\n  \"rol\": \"ADMIN\",\n  \"numeroEmpleado\": \"100000001\",\n  \"guid\": \"guid-admin-001\"\n}"
+          "raw": "{\n  \"nombre\": \"Ing. Carlos Ruiz\",\n  \"email\": \"carlos.admin@aragon.unam.mx\",\n  \"password\": \"{{passwordAdmin}}\",\n  \"rol\": \"ADMIN\",\n  \"numeroEmpleado\": \"100000001\",\n  \"guid\": \"guid-admin-001\"\n}"
         },
         "url": {
           "raw": "{{baseUrl}}/api/v1/usuarios",
@@ -174,7 +186,7 @@
         ],
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"nombre\": \"Ing. Carlos Ruiz\",\n  \"email\": \"carlos.admin@aragon.unam.mx\",\n  \"password\": \"AdminPass123\",\n  \"rol\": \"ADMIN\",\n  \"numeroEmpleado\": \"100000001\",\n  \"guid\": \"guid-admin-001\"\n}"
+          "raw": "{\n  \"nombre\": \"Ing. Carlos Ruiz\",\n  \"email\": \"carlos.admin@aragon.unam.mx\",\n  \"password\": \"{{passwordAdmin}}\",\n  \"rol\": \"ADMIN\",\n  \"numeroEmpleado\": \"100000001\",\n  \"guid\": \"guid-admin-001\"\n}"
         },
         "url": {
           "raw": "{{baseUrl}}/api/v1/usuarios",
@@ -359,7 +371,7 @@
         ],
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"nombre\": \"Romeo Mendoza\",\n  \"email\": \"romeo@aragon.unam.mx\",\n  \"password\": \"RomeoPass456\",\n  \"rol\": \"CLIENTE\",\n  \"guid\": \"guid-romeo-001\"\n}"
+          "raw": "{\n  \"nombre\": \"Romeo Mendoza\",\n  \"email\": \"romeo@aragon.unam.mx\",\n  \"password\": \"{{passwordCliente}}\",\n  \"rol\": \"CLIENTE\",\n  \"guid\": \"guid-romeo-001\"\n}"
         },
         "url": {
           "raw": "{{baseUrl}}/api/v1/usuarios/{{clienteId}}",
@@ -532,7 +544,7 @@
                 },
                 {
                   "key": "password",
-                  "value": "Password123",
+                  "value": "{{passwordCliente}}",
                   "type": "text"
                 }
               ]
@@ -1040,7 +1052,7 @@
                 },
                 {
                   "key": "password",
-                  "value": "AdminPass123",
+                  "value": "{{passwordAdmin}}",
                   "type": "text"
                 }
               ]

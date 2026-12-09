@@ -63,6 +63,12 @@ MAIL_PORT=587
 MAIL_USERNAME=
 MAIL_PASSWORD=
 MAIL_HABILITADO=false
+
+# Contraseñas de los usuarios de prueba y demostración (elige tus propios valores)
+APP_SEED_CLIENTE_PASSWORD=<definir>
+APP_SEED_ADMIN_PASSWORD=<definir>
+APP_DEMO_CLIENTE_PASSWORD=<definir>
+APP_DEMO_ADMIN_PASSWORD=<definir>
 ```
 
 | Variable | Obligatoria | Valor por defecto | Descripción |
@@ -75,6 +81,10 @@ MAIL_HABILITADO=false
 | `MAIL_USERNAME` | No | *(vacío)* | Cuenta remitente SMTP |
 | `MAIL_PASSWORD` | No | *(vacío)* | Contraseña de aplicación SMTP |
 | `MAIL_HABILITADO` | No | `false` | `true` para envío SMTP real; `false` imprime códigos/notificaciones en consola |
+| `APP_SEED_CLIENTE_PASSWORD` | No | *(vacío)* | Contraseña del cliente fijo de prueba; sin valor, no se crea |
+| `APP_SEED_ADMIN_PASSWORD` | No | *(vacío)* | Contraseña del administrador fijo de prueba; sin valor, no se crea |
+| `APP_DEMO_CLIENTE_PASSWORD` | No | *(vacío)* | Contraseña del cliente de demostración (perfil `demo`) |
+| `APP_DEMO_ADMIN_PASSWORD` | No | *(vacío)* | Contraseña del administrador de demostración (perfil `demo`) |
 
 ---
 
@@ -155,16 +165,18 @@ Consulta la guía detallada en [docs/despliegue.md](docs/despliegue.md).
 Todos los datos son **100% sintéticos** para fines académicos:
 
 ### Cuentas fijas cargadas por `DataInitializer` (perfil no productivo)
-| Rol | Correo electrónico | Contraseña | Número de empleado |
+| Rol | Correo electrónico | Contraseña (variable de `.env`) | Número de empleado |
 | :--- | :--- | :--- | :--- |
-| `CLIENTE` | `cliente.fijo@aragon.unam.mx` | `Password123` | N/A |
-| `ADMIN` | `admin.fijo@aragon.unam.mx` | `AdminPass123` | `100000000` |
+| `CLIENTE` | `cliente.fijo@aragon.unam.mx` | `APP_SEED_CLIENTE_PASSWORD` | N/A |
+| `ADMIN` | `admin.fijo@aragon.unam.mx` | `APP_SEED_ADMIN_PASSWORD` | `100000000` |
 
 ### Cuentas y tickets adicionales cargados con el perfil `demo` (`DemoDataInitializer`)
-| Rol | Correo electrónico | Contraseña | Número de empleado |
+| Rol | Correo electrónico | Contraseña (variable de `.env`) | Número de empleado |
 | :--- | :--- | :--- | :--- |
-| `CLIENTE` | `cliente.demo@aragon.unam.mx` | `DemoPass123` | N/A |
-| `ADMIN` | `admin.demo@aragon.unam.mx` | `AdminDemo123` | `100000008` |
+| `CLIENTE` | `cliente.demo@aragon.unam.mx` | `APP_DEMO_CLIENTE_PASSWORD` | N/A |
+| `ADMIN` | `admin.demo@aragon.unam.mx` | `APP_DEMO_ADMIN_PASSWORD` | `100000008` |
+
+Las contraseñas no están en el código: se toman del archivo `.env`. Si una variable no está definida, ese usuario no se crea y la aplicación lo indica con un aviso en el log. Con el perfil `demo`, los tickets de ejemplo solo se cargan si existen los cuatro usuarios.
 
 El perfil `demo` agrega 6 tickets de ejemplo (`Abierto`, `En proceso`, `En pausa`, `Resuelto` y 2 `Cerrado` con encuestas de 5 y 4 estrellas, incluyendo el reporte completo `FESA-2026-001`).
 

@@ -16,10 +16,12 @@ import lombok.Setter;
 public class UsuarioDtoIn {
 
     @NotBlank(message = "El nombre es obligatorio")
+    @Size(max = 100, message = "El nombre no debe exceder 100 caracteres")
     private String nombre;
 
     @Email(message = "El formato de correo no es válido")
     @NotBlank(message = "El correo es obligatorio")
+    @Size(max = 100, message = "El correo no debe exceder 100 caracteres")
     private String email;
 
     @Size(max = 20, message = "El teléfono no debe exceder 20 caracteres")

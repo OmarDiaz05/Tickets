@@ -126,20 +126,14 @@ public class UsuarioBusinessLayer {
     }
 
     public UsuarioDto obtenerPorId(int id) {
+        // Restricción de seguridad: un CLIENTE solo puede consultar su propia información; un ADMIN puede ver a cualquiera
+        validarAccesoAlUsuario(id, "No tienes permiso para consultar la información de otro usuario");
         return Mappers.toDto(buscarPorId(id));
     }
 
     public IdDto actualizar(int id, UsuarioDtoIn dtoIn) {
         // Restricción de seguridad: un CLIENTE solo puede modificar su propia información; un ADMIN puede modificar a cualquiera
-        org.springframework.security.core.Authentication auth =
-                org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
-        if (auth != null && auth.getPrincipal() instanceof fes.proyecto.tickets.ptickets.security.UsuarioAutenticado usuarioLogueado) {
-            boolean esAdmin = auth.getAuthorities().stream()
-                    .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
-            if (!esAdmin && usuarioLogueado.getId() != id) {
-                throw new AccesoDenegadoException("No tienes permiso para modificar la información de otro usuario");
-            }
-        }
+        validarAccesoAlUsuario(id, "No tienes permiso para modificar la información de otro usuario");
 
         Usuario entity = buscarPorId(id);
 
@@ -157,6 +151,22 @@ public class UsuarioBusinessLayer {
         repository.save(entity);
 
         return new IdDto(entity.getId(), "Usuario actualizado correctamente");
+    }
+
+    /**
+     * Con el usuario de la sesión: un ADMIN puede operar sobre cualquier id; un
+     * CLIENTE (o cualquier otro rol) solo sobre el suyo.
+     */
+    private void validarAccesoAlUsuario(int id, String mensajeDenegado) {
+        org.springframework.security.core.Authentication auth =
+                org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        if (auth != null && auth.getPrincipal() instanceof fes.proyecto.tickets.ptickets.security.UsuarioAutenticado usuarioLogueado) {
+            boolean esAdmin = auth.getAuthorities().stream()
+                    .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
+            if (!esAdmin && usuarioLogueado.getId() != id) {
+                throw new AccesoDenegadoException(mensajeDenegado);
+            }
+        }
     }
 
     public IdDto borrar(int id) {
