@@ -70,4 +70,9 @@ public interface ITicketRepository extends JpaRepository<Ticket, Integer>, JpaSp
     default Page<Ticket> buscar(TicketFiltro filtro, Pageable pageable) {
         return findAll(TicketSpecifications.conFiltro(filtro), pageable);
     }
+
+    /** Conteo real de tickets activos agrupados por estado en orden del ciclo de vida (Punto 7.2). */
+    @Query("SELECT e.nombre, COUNT(t.id) FROM Ticket t JOIN t.estado e "
+            + "WHERE t.activo = true GROUP BY e.id, e.nombre, e.orden ORDER BY e.orden ASC")
+    List<Object[]> contarTicketsPorEstado();
 }

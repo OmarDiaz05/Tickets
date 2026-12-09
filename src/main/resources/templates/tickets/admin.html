@@ -1,176 +1,234 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org" lang="es">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Panel de Administración de Tickets - Redes</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
-</head>
-<body class="bg-light">
+<head th:replace="~{fragments/layout :: head('Panel de Administración')}"></head>
+<body>
 
 <div th:replace="~{fragments/navbar :: navbar}"></div>
 
-<div class="container-fluid px-4 py-4">
+<!-- Avisos visuales en pantalla (Punto 7.3) -->
+<div class="toast-container position-fixed bottom-0 end-0 p-3" id="contenedorToastsAdmin" style="z-index: 1090;" aria-live="polite" aria-atomic="true"></div>
 
-    <!-- Encabezado y tarjetas de métricas -->
-    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+<main class="container-fluid px-3 px-md-4 py-4 contenido-principal">
+
+    <!-- Encabezado y acciones rápidas -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2 encabezado-pagina">
         <div>
-            <h2 class="fw-bold text-dark m-0">
-                <i class="bi bi-speedometer2 text-primary me-2"></i>Panel del Administrador de Redes
+            <h2 class="fw-bold m-0">
+                <i class="bi bi-speedometer2 texto-primario-fesa me-2"></i>Panel del Administrador de Redes
             </h2>
-            <p class="text-muted m-0">Monitoreo, control y gestión de incidencias de conectividad e infraestructura</p>
+            <p class="text-muted small m-0">Monitoreo, gráficas de calidad y gestión interactiva de incidencias</p>
         </div>
-        <div class="d-flex gap-2">
-            <a th:href="@{/tickets/crear}" class="btn btn-outline-primary btn-sm">
-                <i class="bi bi-plus-circle me-1"></i> Reportar Ticket
-            </a>
-            <button onclick="limpiarFiltros()" class="btn btn-outline-secondary btn-sm">
+        <div class="d-flex gap-2 acciones-header-movil">
+            <button type="button" id="btnActualizarPanel" onclick="actualizarTodoPanel()" class="btn btn-outline-primario btn-sm fw-semibold">
+                <i class="bi bi-arrow-repeat me-1"></i> Actualizar datos
+            </button>
+            <button type="button" onclick="limpiarFiltros()" class="btn btn-outline-secondary btn-sm">
                 <i class="bi bi-arrow-clockwise me-1"></i> Restablecer Filtros
             </button>
         </div>
     </div>
 
-    <!-- Feedback alerts -->
-    <div th:if="${mensaje}" class="alert alert-success alert-dismissible fade show shadow-sm" role="alert">
+    <!-- Alertas flash -->
+    <div th:if="${mensaje}" id="flashMensajeAdmin" class="alert alert-success alert-dismissible fade show shadow-sm" role="alert">
         <i class="bi bi-check-circle-fill me-2"></i>
         <span th:text="${mensaje}">Operación completada exitosamente</span>
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
     </div>
     <div th:if="${error}" class="alert alert-danger alert-dismissible fade show shadow-sm" role="alert">
         <i class="bi bi-exclamation-triangle-fill me-2"></i>
         <span th:text="${error}">Error en la operación</span>
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
     </div>
 
     <!-- Tarjetas métricas -->
     <div class="row g-3 mb-4">
-        <div class="col-sm-6 col-xl-3">
-            <div class="card border-0 shadow-sm rounded-3 bg-white p-3 border-start border-primary border-4">
+        <div class="col-6 col-xl-3">
+            <div class="card card-fesa p-3 border-start border-4" style="border-left-color: var(--color-primario) !important;">
                 <div class="d-flex align-items-center justify-content-between">
                     <div>
                         <span class="text-muted small text-uppercase fw-bold">Total Tickets</span>
-                        <h3 class="fw-bold m-0 text-dark" id="metricTotal" th:text="${#lists.size(tickets)}">0</h3>
+                        <h3 class="fw-bold m-0 texto-primario-fesa" id="metricTotal" th:text="${#lists.size(tickets)}">0</h3>
                     </div>
-                    <div class="bg-primary-subtle text-primary p-3 rounded-circle fs-4">
+                    <div class="bg-primary-subtle texto-primario-fesa p-2 p-sm-3 rounded-circle fs-5">
                         <i class="bi bi-ticket-detailed-fill"></i>
                     </div>
                 </div>
             </div>
         </div>
-        <div class="col-sm-6 col-xl-3">
-            <div class="card border-0 shadow-sm rounded-3 bg-white p-3 border-start border-warning border-4">
+        <div class="col-6 col-xl-3">
+            <div class="card card-fesa p-3 border-start border-warning border-4">
                 <div class="d-flex align-items-center justify-content-between">
                     <div>
                         <span class="text-muted small text-uppercase fw-bold">En Proceso</span>
                         <h3 class="fw-bold m-0 text-warning" id="metricEnProceso"
                             th:text="${#lists.size(tickets.?[estadoNombre == 'En proceso'])}">0</h3>
                     </div>
-                    <div class="bg-warning-subtle text-warning p-3 rounded-circle fs-4">
+                    <div class="bg-warning-subtle text-warning p-2 p-sm-3 rounded-circle fs-5">
                         <i class="bi bi-gear-wide-connected"></i>
                     </div>
                 </div>
             </div>
         </div>
-        <div class="col-sm-6 col-xl-3">
-            <div class="card border-0 shadow-sm rounded-3 bg-white p-3 border-start border-secondary border-4">
+        <div class="col-6 col-xl-3">
+            <div class="card card-fesa p-3 border-start border-secondary border-4">
                 <div class="d-flex align-items-center justify-content-between">
                     <div>
                         <span class="text-muted small text-uppercase fw-bold">En Pausa</span>
                         <h3 class="fw-bold m-0 text-secondary" id="metricEnPausa"
                             th:text="${#lists.size(tickets.?[estadoNombre == 'En pausa'])}">0</h3>
                     </div>
-                    <div class="bg-secondary-subtle text-secondary p-3 rounded-circle fs-4">
+                    <div class="bg-secondary-subtle text-secondary p-2 p-sm-3 rounded-circle fs-5">
                         <i class="bi bi-pause-circle-fill"></i>
                     </div>
                 </div>
             </div>
         </div>
-        <div class="col-sm-6 col-xl-3">
-            <div class="card border-0 shadow-sm rounded-3 bg-white p-3 border-start border-success border-4">
+        <div class="col-6 col-xl-3">
+            <div class="card card-fesa p-3 border-start border-success border-4">
                 <div class="d-flex align-items-center justify-content-between">
                     <div>
-                        <span class="text-muted small text-uppercase fw-bold">Resueltos / Cerrados</span>
-                        <h3 class="fw-bold m-0 text-success" id="metricResueltos"
-                            th:text="${#lists.size(tickets.?[estadoNombre == 'Resuelto' or estadoNombre == 'Cerrado'])}">0</h3>
+                        <span class="text-muted small text-uppercase fw-bold">Satisfacción</span>
+                        <h3 class="fw-bold m-0 text-success" id="metricPromedioEncuesta">—</h3>
+                        <small class="text-muted" id="metricTotalEncuestas">Cargando encuestas...</small>
                     </div>
-                    <div class="bg-success-subtle text-success p-3 rounded-circle fs-4">
-                        <i class="bi bi-check-all"></i>
+                    <div class="bg-warning-subtle text-warning p-2 p-sm-3 rounded-circle fs-5">
+                        <i class="bi bi-star-fill"></i>
                     </div>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- Apartado 5.10 — Barra de Filtros Sin Recargar la Página -->
-    <div class="card shadow-sm border-0 mb-4 rounded-3">
+    <!-- Sección de Gráficas con Chart.js (Punto 7.2) -->
+    <section id="seccionGraficasAdmin" class="row g-3 mb-4" aria-label="Gráficas de indicadores">
+        <div class="col-lg-6">
+            <div class="card card-fesa h-100">
+                <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
+                    <h6 class="fw-bold m-0 texto-primario-fesa">
+                        <i class="bi bi-bar-chart-fill me-2"></i>Tickets por Estado
+                    </h6>
+                    <span id="cargandoGraficaEstados" class="small text-muted">
+                        <span class="spinner-border spinner-border-sm me-1"></span>Cargando...
+                    </span>
+                </div>
+                <div class="card-body">
+                    <div style="position: relative; height: 260px;">
+                        <canvas id="graficaTicketsEstado" aria-label="Gráfica de tickets por estado"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <div class="card card-fesa h-100">
+                <div class="card-header bg-white py-3 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <h6 class="fw-bold m-0 texto-primario-fesa">
+                        <i class="bi bi-star-half text-warning me-2"></i>Promedio de Encuestas (1 a 5 ★)
+                    </h6>
+                    <div class="btn-group btn-group-sm" role="group" aria-label="Agrupación de promedios">
+                        <button type="button" id="btnModoCategoria" class="btn btn-primario active" onclick="cambiarModoGraficaEncuestas('categoria')">
+                            Por categoría
+                        </button>
+                        <button type="button" id="btnModoAdmin" class="btn btn-outline-primario" onclick="cambiarModoGraficaEncuestas('administrador')">
+                            Por administrador
+                        </button>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div id="cargandoGraficaEncuestas" class="text-center text-muted small py-5">
+                        <span class="spinner-border spinner-border-sm me-1"></span> Cargando promedios de encuestas...
+                    </div>
+                    <div id="sinDatosEncuestas" class="text-center text-muted small py-5 d-none">
+                        <i class="bi bi-clipboard-data fs-2 d-block mb-2 text-secondary"></i>
+                        Aún no hay encuestas registradas para mostrar promedios.
+                    </div>
+                    <div id="contenedorCanvasEncuestas" class="d-none" style="position: relative; height: 260px;">
+                        <canvas id="graficaPromedioEncuestas" aria-label="Gráfica de promedio de encuestas"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Barra de Filtros Sin Recargar la Página vía fetch a /api/v1/tickets (Punto 7.3) -->
+    <div class="card card-fesa mb-4">
         <div class="card-body p-3">
             <div class="row g-3 align-items-end">
-                <!-- Búsqueda textual -->
-                <div class="col-lg-4 col-md-6">
-                    <label for="filtroTexto" class="form-label small fw-bold text-muted text-uppercase mb-1">
-                        <i class="bi bi-search me-1"></i> Búsqueda en tiempo real
-                    </label>
-                    <input type="text" id="filtroTexto" class="form-control" placeholder="Buscar por folio, cliente, área o detalle..." oninput="aplicarFiltrosSinRecarga()">
-                </div>
-                <!-- Filtro por Estado -->
-                <div class="col-lg-2 col-md-6 col-sm-6">
-                    <label for="filtroEstado" class="form-label small fw-bold text-muted text-uppercase mb-1">Estado</label>
-                    <select id="filtroEstado" class="form-select" onchange="aplicarFiltrosSinRecarga()">
-                        <option value="">-- Todos los estados --</option>
-                        <option value="Abierto">Abierto</option>
-                        <option value="Registrado">Registrado</option>
-                        <option value="En proceso">En proceso</option>
-                        <option value="En pausa">En pausa</option>
-                        <option value="Resuelto">Resuelto</option>
-                        <option value="Cerrado">Cerrado</option>
-                    </select>
-                </div>
-                <!-- Filtro por Prioridad -->
-                <div class="col-lg-2 col-md-6 col-sm-6">
-                    <label for="filtroPrioridad" class="form-label small fw-bold text-muted text-uppercase mb-1">Prioridad</label>
-                    <select id="filtroPrioridad" class="form-select" onchange="aplicarFiltrosSinRecarga()">
-                        <option value="">-- Todas --</option>
-                        <option value="Crítica">Crítica</option>
-                        <option value="Alta">Alta</option>
-                        <option value="Media">Media</option>
-                        <option value="Baja">Baja</option>
-                    </select>
-                </div>
-                <!-- Filtro por Categoría -->
                 <div class="col-lg-3 col-md-6">
-                    <label for="filtroCategoria" class="form-label small fw-bold text-muted text-uppercase mb-1">Categoría</label>
-                    <select id="filtroCategoria" class="form-select" onchange="aplicarFiltrosSinRecarga()">
-                        <option value="">-- Todas las categorías --</option>
-                        <option th:each="c : ${categorias}" th:value="${c.nombre}" th:text="${c.nombre}"></option>
+                    <label for="filtroTexto" class="form-label small fw-bold text-muted text-uppercase mb-1">
+                        <i class="bi bi-search me-1"></i> Búsqueda rápida
+                    </label>
+                    <input type="text" id="filtroTexto" class="form-control form-control-sm"
+                           placeholder="Folio, cliente, área o detalle..." oninput="aplicarFiltroTextoLocal()">
+                </div>
+                <div class="col-lg-2 col-md-3 col-sm-6">
+                    <label for="filtroEstado" class="form-label small fw-bold text-muted text-uppercase mb-1">Estado</label>
+                    <select id="filtroEstado" class="form-select form-select-sm" onchange="consultarTicketsServidor(0)">
+                        <option value="">-- Todos --</option>
+                        <option th:each="est : ${estados}" th:value="${est.id}" th:text="${est.nombre}"></option>
                     </select>
                 </div>
-                <!-- Conteo visible -->
-                <div class="col-lg-1 col-md-12 text-lg-end text-muted small pt-2">
-                    <span id="conteoFiltrados" class="fw-bold" th:text="${#lists.size(tickets)}">0</span> visibles
+                <div class="col-lg-2 col-md-3 col-sm-6">
+                    <label for="filtroPrioridad" class="form-label small fw-bold text-muted text-uppercase mb-1">Prioridad</label>
+                    <select id="filtroPrioridad" class="form-select form-select-sm" onchange="consultarTicketsServidor(0)">
+                        <option value="">-- Todas --</option>
+                        <option th:each="p : ${prioridades}" th:value="${p.id}" th:text="${p.nombre}"></option>
+                    </select>
+                </div>
+                <div class="col-lg-2 col-md-4 col-sm-6">
+                    <label for="filtroCategoria" class="form-label small fw-bold text-muted text-uppercase mb-1">Categoría</label>
+                    <select id="filtroCategoria" class="form-select form-select-sm" onchange="consultarTicketsServidor(0)">
+                        <option value="">-- Todas --</option>
+                        <option th:each="c : ${categorias}" th:value="${c.id}" th:text="${c.nombre}"></option>
+                    </select>
+                </div>
+                <div class="col-lg-3 col-md-4 col-sm-6">
+                    <label for="filtroAdministrador" class="form-label small fw-bold text-muted text-uppercase mb-1">Administrador</label>
+                    <select id="filtroAdministrador" class="form-select form-select-sm" onchange="consultarTicketsServidor(0)">
+                        <option value="">-- Todos --</option>
+                        <option value="SOLO_MIOS">Solo asignados a mí</option>
+                        <option value="SIN_ASIGNAR">Sin asignar</option>
+                        <option th:each="adm : ${administradores}" th:value="${adm.id}" th:text="${adm.nombre}"></option>
+                    </select>
+                </div>
+                <div class="col-lg-2 col-md-4 col-sm-6">
+                    <label for="filtroFechaDesde" class="form-label small fw-bold text-muted text-uppercase mb-1">Desde</label>
+                    <input type="date" id="filtroFechaDesde" class="form-control form-control-sm" onchange="consultarTicketsServidor(0)">
+                </div>
+                <div class="col-lg-2 col-md-4 col-sm-6">
+                    <label for="filtroFechaHasta" class="form-label small fw-bold text-muted text-uppercase mb-1">Hasta</label>
+                    <input type="date" id="filtroFechaHasta" class="form-control form-control-sm" onchange="consultarTicketsServidor(0)">
+                </div>
+                <div class="col-lg-8 col-md-4 d-flex flex-wrap justify-content-lg-end align-items-center gap-3 small text-muted">
+                    <span id="indicadorCargaTabla" class="d-none texto-primario-fesa fw-semibold">
+                        <span class="spinner-border spinner-border-sm me-1"></span> Filtrando tickets...
+                    </span>
+                    <span>
+                        Mostrando <strong id="conteoFiltrados" th:text="${#lists.size(tickets)}">0</strong> ticket(s)
+                    </span>
                 </div>
             </div>
         </div>
     </div>
 
     <!-- Tabla del Panel Administrador -->
-    <div class="card shadow-sm border-0 rounded-3">
+    <div class="card card-fesa overflow-hidden">
         <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0" id="tablaAdminTickets">
-                <thead class="table-dark">
+            <table class="table table-hover tabla-fesa align-middle mb-0" id="tablaAdminTickets">
+                <thead>
                     <tr>
                         <th class="ps-3">Folio</th>
                         <th>Cliente</th>
-                        <th>Categoría</th>
+                        <th class="d-none d-md-table-cell">Categoría</th>
                         <th>Prioridad</th>
                         <th>Estado</th>
-                        <th>Admin Asignado</th>
-                        <th>Área / Impacto</th>
-                        <th>Fecha Registro</th>
+                        <th class="d-none d-lg-table-cell">Admin Asignado</th>
+                        <th class="d-none d-xl-table-cell">Área / Impacto</th>
+                        <th class="d-none d-sm-table-cell">Fecha Registro</th>
                         <th class="text-end pe-3">Acción</th>
                     </tr>
                 </thead>
-                <tbody>
+                <tbody id="cuerpoTablaAdmin">
                     <tr th:if="${tickets == null or #lists.isEmpty(tickets)}">
                         <td colspan="9" class="text-center py-5 text-muted">
                             <i class="bi bi-inbox fs-1 d-block mb-2 text-secondary"></i>
@@ -180,45 +238,36 @@
                     <tr th:each="t : ${tickets}"
                         class="fila-ticket"
                         th:attr="data-folio=${t.folio}, data-estado=${t.estadoNombre}, data-prioridad=${t.prioridadNombre}, data-categoria=${t.categoriaNombre}">
-                        <td class="ps-3 fw-bold font-monospace text-primary">
-                            <a th:href="@{'/tickets/' + ${t.id}}" class="text-decoration-none" th:text="${t.folio}">TICK-2026-0001</a>
+                        <td class="ps-3 font-monospace text-nowrap">
+                            <a th:href="@{'/tickets/' + ${t.id}}" class="enlace-folio" th:text="${t.folio}">FESA-2026-001</a>
                         </td>
                         <td>
-                            <strong th:text="${t.usuarioNombre}">Cliente</strong>
-                            <small class="text-muted d-block" th:text="${t.usuarioEmail}">cliente@aragon.unam.mx</small>
+                            <strong class="d-block" th:text="${t.usuarioNombre}">Cliente</strong>
+                            <small class="text-muted d-none d-sm-block" th:text="${t.usuarioEmail}">cliente@aragon.unam.mx</small>
                         </td>
-                        <td>
+                        <td class="d-none d-md-table-cell">
                             <span class="badge bg-light text-dark border" th:text="${t.categoriaNombre}">Conectividad</span>
                         </td>
                         <td>
-                            <span th:if="${t.prioridadNombre == 'Crítica'}" class="badge bg-danger">Crítica</span>
-                            <span th:if="${t.prioridadNombre == 'Alta'}" class="badge bg-warning text-dark">Alta</span>
-                            <span th:if="${t.prioridadNombre == 'Media'}" class="badge bg-info text-dark">Media</span>
-                            <span th:if="${t.prioridadNombre == 'Baja'}" class="badge bg-secondary">Baja</span>
-                            <span th:if="${t.prioridadNombre != 'Crítica' and t.prioridadNombre != 'Alta' and t.prioridadNombre != 'Media' and t.prioridadNombre != 'Baja'}"
-                                  class="badge bg-secondary" th:text="${t.prioridadNombre}">Media</span>
+                            <span th:replace="~{fragments/layout :: badgePrioridad(${t.prioridadNombre})}"></span>
                         </td>
                         <td>
-                            <span th:if="${t.estadoNombre == 'Abierto'}" class="badge bg-primary">Abierto</span>
-                            <span th:if="${t.estadoNombre == 'Registrado'}" class="badge bg-info text-dark">Registrado</span>
-                            <span th:if="${t.estadoNombre == 'En proceso'}" class="badge bg-warning text-dark">En proceso</span>
-                            <span th:if="${t.estadoNombre == 'En pausa'}" class="badge bg-secondary">En pausa</span>
-                            <span th:if="${t.estadoNombre == 'Resuelto'}" class="badge bg-success">Resuelto</span>
-                            <span th:if="${t.estadoNombre == 'Cerrado'}" class="badge bg-dark">Cerrado</span>
+                            <span th:replace="~{fragments/layout :: badgeEstado(${t.estadoNombre})}"></span>
                         </td>
-                        <td>
+                        <td class="d-none d-lg-table-cell">
                             <span class="small fw-semibold text-dark" th:text="${t.administradorAsignadoNombre != null ? t.administradorAsignadoNombre : 'No asignado'}">
                                 Ing. Carlos Ruiz
                             </span>
                         </td>
-                        <td>
+                        <td class="d-none d-xl-table-cell">
                             <span class="small d-block text-truncate" style="max-width: 180px;" th:text="${t.areaAfectada != null ? t.areaAfectada : '-'}">Laboratorio L4</span>
                         </td>
-                        <td class="small text-muted font-monospace" th:text="${#temporals.format(t.fechaRegistro, 'dd/MM/yyyy HH:mm')}">
+                        <td class="small text-muted font-monospace text-nowrap d-none d-sm-table-cell"
+                            th:text="${#temporals.format(t.fechaRegistro, 'dd/MM/yyyy HH:mm')}">
                             29/11/2026 10:00
                         </td>
-                        <td class="text-end pe-3">
-                            <a th:href="@{'/tickets/' + ${t.id}}" class="btn btn-sm btn-primary fw-semibold">
+                        <td class="text-end pe-3 text-nowrap">
+                            <a th:href="@{'/tickets/' + ${t.id}}" class="btn btn-sm btn-primario fw-semibold">
                                 <i class="bi bi-arrow-right-circle me-1"></i> Gestionar
                             </a>
                         </td>
@@ -226,52 +275,452 @@
                 </tbody>
             </table>
         </div>
+
+        <!-- Paginación sin recargar (Punto 7.3) -->
+        <div id="barraPaginacionAdmin" class="card-footer bg-white d-flex flex-wrap justify-content-between align-items-center gap-2 py-2 px-3 d-none">
+            <small class="text-muted" id="infoPaginacionAdmin">Página 1 de 1</small>
+            <div class="btn-group btn-group-sm">
+                <button type="button" id="btnPaginaAnterior" class="btn btn-outline-secondary" onclick="cambiarPaginaAdmin(-1)">
+                    <i class="bi bi-chevron-left"></i> Anterior
+                </button>
+                <button type="button" id="btnPaginaSiguiente" class="btn btn-outline-secondary" onclick="cambiarPaginaAdmin(1)">
+                    Siguiente <i class="bi bi-chevron-right"></i>
+                </button>
+            </div>
+        </div>
     </div>
 
-</div>
+</main>
 
-<!-- Filtros sin recargar la página -->
+<footer th:replace="~{fragments/layout :: footerSinJs}"></footer>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
 <script>
-function aplicarFiltrosSinRecarga() {
-    const texto = document.getElementById('filtroTexto').value.trim().toLowerCase();
-    const estado = document.getElementById('filtroEstado').value.trim().toLowerCase();
-    const prioridad = document.getElementById('filtroPrioridad').value.trim().toLowerCase();
-    const categoria = document.getElementById('filtroCategoria').value.trim().toLowerCase();
+let chartEstados = null;
+let chartEncuestas = null;
+let resumenEncuestasCache = null;
+let modoGraficaEncuestas = 'categoria';
+let paginaActualAdmin = 0;
+let totalPaginasAdmin = 1;
+let ticketsPaginaActual = [];
 
-    const filas = document.querySelectorAll('.fila-ticket');
-    let visibles = 0;
+function escaparHtml(texto) {
+    const div = document.createElement('div');
+    div.innerText = texto == null ? '' : String(texto);
+    return div.innerHTML;
+}
 
-    filas.forEach(fila => {
-        const filaFolio = (fila.getAttribute('data-folio') || '').toLowerCase();
-        const filaEstado = (fila.getAttribute('data-estado') || '').toLowerCase();
-        const filaPrioridad = (fila.getAttribute('data-prioridad') || '').toLowerCase();
-        const filaCategoria = (fila.getAttribute('data-categoria') || '').toLowerCase();
-        const contenidoFila = fila.textContent.toLowerCase();
+function mostrarAvisoAdmin(titulo, mensaje, tipo = 'primary') {
+    const contenedor = document.getElementById('contenedorToastsAdmin');
+    if (!contenedor || typeof bootstrap === 'undefined') return;
+    const estilos = {
+        primary: 'text-bg-primary',
+        success: 'text-bg-success',
+        warning: 'text-bg-warning',
+        danger: 'text-bg-danger'
+    };
+    const toastEl = document.createElement('div');
+    toastEl.className = 'toast border-0 shadow';
+    toastEl.setAttribute('role', 'status');
+    toastEl.innerHTML = `
+        <div class="toast-header ${estilos[tipo] || estilos.primary}">
+            <i class="bi bi-bell-fill me-2"></i>
+            <strong class="me-auto">${escaparHtml(titulo)}</strong>
+            <small>Ahora</small>
+            <button type="button" class="btn-close btn-close-white ms-2" data-bs-dismiss="toast" aria-label="Cerrar"></button>
+        </div>
+        <div class="toast-body bg-white text-dark">${escaparHtml(mensaje)}</div>
+    `;
+    contenedor.appendChild(toastEl);
+    const toast = new bootstrap.Toast(toastEl, { delay: 4500 });
+    toastEl.addEventListener('hidden.bs.toast', () => toastEl.remove());
+    toast.show();
+}
 
-        const coincideTexto = !texto || contenidoFila.includes(texto);
-        const coincideEstado = !estado || filaEstado === estado;
-        const coincidePrioridad = !prioridad || filaPrioridad === prioridad;
-        const coincideCategoria = !categoria || filaCategoria === categoria;
+function claseBadgeEstadoAdmin(estado) {
+    switch (estado) {
+        case 'Abierto': return 'badge-estado badge-estado-abierto';
+        case 'Registrado': return 'badge-estado badge-estado-registrado';
+        case 'En proceso': return 'badge-estado badge-estado-proceso';
+        case 'En pausa': return 'badge-estado badge-estado-pausa';
+        case 'Resuelto': return 'badge-estado badge-estado-resuelto';
+        case 'Cerrado': return 'badge-estado badge-estado-cerrado';
+        default: return 'badge-estado badge-estado-pausa';
+    }
+}
 
-        if (coincideTexto && coincideEstado && coincidePrioridad && coincideCategoria) {
-            fila.style.display = '';
-            visibles++;
-        } else {
-            fila.style.display = 'none';
+function claseBadgePrioridadAdmin(prioridad) {
+    switch (prioridad) {
+        case 'Crítica': return 'badge-prioridad badge-prioridad-critica';
+        case 'Alta': return 'badge-prioridad badge-prioridad-alta';
+        case 'Media': return 'badge-prioridad badge-prioridad-media';
+        default: return 'badge-prioridad badge-prioridad-baja';
+    }
+}
+
+function formatearFechaIso(iso) {
+    if (!iso) return '-';
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return iso.replace('T', ' ').substring(0, 16);
+    const pad = n => String(n).padStart(2, '0');
+    return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+// ---------- Gráficas Chart.js con datos reales (Punto 7.2) ----------
+
+async function cargarGraficaEstados() {
+    const indicador = document.getElementById('cargandoGraficaEstados');
+    if (indicador) indicador.classList.remove('d-none');
+
+    try {
+        const resp = await fetch('/api/v1/tickets/metricas/estados');
+        if (!resp.ok) throw new Error('No se pudieron cargar las métricas de estados.');
+        const datos = await resp.json();
+
+        const etiquetas = datos.map(d => d.estado);
+        const valores = datos.map(d => d.total);
+        const colores = ['#1d6fa5', '#0284c7', '#d97706', '#64748b', '#15803d', '#0d3b66'];
+
+        // Actualizar tarjetas superiores con los totales reales
+        let total = 0, enProceso = 0, enPausa = 0;
+        datos.forEach(d => {
+            total += d.total;
+            if (d.estado === 'En proceso') enProceso = d.total;
+            if (d.estado === 'En pausa') enPausa = d.total;
+        });
+        document.getElementById('metricTotal').textContent = total;
+        document.getElementById('metricEnProceso').textContent = enProceso;
+        document.getElementById('metricEnPausa').textContent = enPausa;
+
+        const ctx = document.getElementById('graficaTicketsEstado');
+        if (ctx && typeof Chart !== 'undefined') {
+            if (chartEstados) chartEstados.destroy();
+            chartEstados = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: etiquetas,
+                    datasets: [{
+                        label: 'Tickets',
+                        data: valores,
+                        backgroundColor: colores,
+                        borderRadius: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: { stepSize: 1, precision: 0 }
+                        }
+                    }
+                }
+            });
         }
-    });
+    } catch (err) {
+        mostrarAvisoAdmin('Error en métricas', err.message, 'danger');
+    } finally {
+        if (indicador) indicador.classList.add('d-none');
+    }
+}
 
+async function cargarGraficaEncuestas() {
+    const cargando = document.getElementById('cargandoGraficaEncuestas');
+    const sinDatos = document.getElementById('sinDatosEncuestas');
+    const contenedorCanvas = document.getElementById('contenedorCanvasEncuestas');
+
+    if (cargando) cargando.classList.remove('d-none');
+    if (sinDatos) sinDatos.classList.add('d-none');
+    if (contenedorCanvas) contenedorCanvas.classList.add('d-none');
+
+    try {
+        const resp = await fetch('/api/v1/encuestas/resumen');
+        if (!resp.ok) throw new Error('No se pudieron cargar los promedios de encuestas.');
+        resumenEncuestasCache = await resp.json();
+
+        const promEl = document.getElementById('metricPromedioEncuesta');
+        const totEl = document.getElementById('metricTotalEncuestas');
+        if (resumenEncuestasCache.totalEncuestas > 0) {
+            promEl.textContent = `${resumenEncuestasCache.promedioGeneral.toFixed(2)} ★`;
+            totEl.textContent = `${resumenEncuestasCache.totalEncuestas} encuesta(s)`;
+        } else {
+            promEl.textContent = 'Sin datos';
+            totEl.textContent = '0 encuestas registradas';
+        }
+
+        renderizarGraficaEncuestas();
+    } catch (err) {
+        mostrarAvisoAdmin('Error en encuestas', err.message, 'danger');
+        if (sinDatos) sinDatos.classList.remove('d-none');
+    } finally {
+        if (cargando) cargando.classList.add('d-none');
+    }
+}
+
+function cambiarModoGraficaEncuestas(modo) {
+    modoGraficaEncuestas = modo;
+    const btnCat = document.getElementById('btnModoCategoria');
+    const btnAdm = document.getElementById('btnModoAdmin');
+    if (modo === 'categoria') {
+        btnCat.className = 'btn btn-primario active';
+        btnAdm.className = 'btn btn-outline-primario';
+    } else {
+        btnAdm.className = 'btn btn-primario active';
+        btnCat.className = 'btn btn-outline-primario';
+    }
+    renderizarGraficaEncuestas();
+}
+
+function renderizarGraficaEncuestas() {
+    const sinDatos = document.getElementById('sinDatosEncuestas');
+    const contenedorCanvas = document.getElementById('contenedorCanvasEncuestas');
+    if (!resumenEncuestasCache) return;
+
+    const lista = modoGraficaEncuestas === 'categoria'
+        ? (resumenEncuestasCache.porCategoria || [])
+        : (resumenEncuestasCache.porAdministrador || []);
+
+    if (lista.length === 0) {
+        if (sinDatos) sinDatos.classList.remove('d-none');
+        if (contenedorCanvas) contenedorCanvas.classList.add('d-none');
+        return;
+    }
+
+    if (sinDatos) sinDatos.classList.add('d-none');
+    if (contenedorCanvas) contenedorCanvas.classList.remove('d-none');
+
+    const ctx = document.getElementById('graficaPromedioEncuestas');
+    if (ctx && typeof Chart !== 'undefined') {
+        if (chartEncuestas) chartEncuestas.destroy();
+        chartEncuestas = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: lista.map(item => `${item.nombre} (${item.totalEncuestas})`),
+                datasets: [{
+                    label: 'Promedio de estrellas',
+                    data: lista.map(item => item.promedioEstrellas),
+                    backgroundColor: modoGraficaEncuestas === 'categoria' ? '#0d3b66' : '#1d6fa5',
+                    borderRadius: 6
+                }]
+            },
+            options: {
+                indexAxis: 'y',
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false }
+                },
+                scales: {
+                    x: {
+                        beginAtZero: true,
+                        max: 5,
+                        ticks: { stepSize: 1 }
+                    }
+                }
+            }
+        });
+    }
+}
+
+// ---------- Filtros reales sin recargar vía fetch a /api/v1/tickets (Punto 7.3) ----------
+
+async function consultarTicketsServidor(pagina = 0) {
+    const estadoId = document.getElementById('filtroEstado').value;
+    const prioridadId = document.getElementById('filtroPrioridad').value;
+    const categoriaId = document.getElementById('filtroCategoria').value;
+    const adminVal = document.getElementById('filtroAdministrador').value;
+    const fechaDesde = document.getElementById('filtroFechaDesde').value;
+    const fechaHasta = document.getElementById('filtroFechaHasta').value;
+
+    if (fechaDesde && fechaHasta && fechaDesde > fechaHasta) {
+        mostrarAvisoAdmin('Rango de fechas inválido', 'La fecha "Desde" no puede ser posterior a "Hasta".', 'warning');
+        return;
+    }
+
+    const params = new URLSearchParams();
+    params.set('page', pagina);
+    params.set('size', '20');
+    if (estadoId) params.set('estadoId', estadoId);
+    if (prioridadId) params.set('prioridadId', prioridadId);
+    if (categoriaId) params.set('categoriaId', categoriaId);
+    if (adminVal === 'SOLO_MIOS') {
+        params.set('soloMios', 'true');
+    } else if (adminVal === 'SIN_ASIGNAR') {
+        params.set('sinAsignar', 'true');
+    } else if (adminVal) {
+        params.set('administradorId', adminVal);
+    }
+    if (fechaDesde) params.set('fechaDesde', fechaDesde);
+    if (fechaHasta) params.set('fechaHasta', fechaHasta);
+
+    const indicador = document.getElementById('indicadorCargaTabla');
+    if (indicador) indicador.classList.remove('d-none');
+
+    try {
+        const resp = await fetch(`/api/v1/tickets?${params.toString()}`);
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok) {
+            throw new Error(data.mensaje || 'No se pudieron filtrar los tickets.');
+        }
+
+        ticketsPaginaActual = data.contenido || [];
+        paginaActualAdmin = data.pagina || 0;
+        totalPaginasAdmin = Math.max(1, data.totalPaginas || 1);
+
+        renderizarTablaAdmin(ticketsPaginaActual);
+        actualizarPaginacion(data.totalElementos || ticketsPaginaActual.length);
+        aplicarFiltroTextoLocal();
+    } catch (err) {
+        mostrarAvisoAdmin('Error al filtrar', err.message, 'danger');
+    } finally {
+        if (indicador) indicador.classList.add('d-none');
+    }
+}
+
+function renderizarTablaAdmin(lista) {
+    const tbody = document.getElementById('cuerpoTablaAdmin');
+    if (!tbody) return;
+
+    if (!lista || lista.length === 0) {
+        tbody.innerHTML = `
+            <tr>
+                <td colspan="9" class="text-center py-5 text-muted">
+                    <i class="bi bi-funnel fs-1 d-block mb-2 text-secondary"></i>
+                    No se encontraron tickets con los filtros seleccionados.
+                </td>
+            </tr>
+        `;
+        return;
+    }
+
+    tbody.innerHTML = lista.map(t => {
+        const estado = t.estadoNombre || t.estado || '';
+        const prioridad = t.prioridadNombre || t.prioridad || '';
+        const categoria = t.categoriaNombre || t.categoria || '';
+        const clienteNombre = t.usuarioNombre || t.nombreCliente || 'Cliente';
+        const clienteEmail = t.usuarioEmail || t.correoCliente || '';
+        const adminNombre = t.administradorAsignadoNombre || t.administradorAsignado || 'No asignado';
+
+        return `
+            <tr class="fila-ticket"
+                data-folio="${escaparHtml(t.folio)}"
+                data-estado="${escaparHtml(estado)}"
+                data-prioridad="${escaparHtml(prioridad)}"
+                data-categoria="${escaparHtml(categoria)}">
+                <td class="ps-3 font-monospace text-nowrap">
+                    <a href="/tickets/${t.id}" class="enlace-folio">${escaparHtml(t.folio)}</a>
+                </td>
+                <td>
+                    <strong class="d-block">${escaparHtml(clienteNombre)}</strong>
+                    <small class="text-muted d-none d-sm-block">${escaparHtml(clienteEmail)}</small>
+                </td>
+                <td class="d-none d-md-table-cell">
+                    <span class="badge bg-light text-dark border">${escaparHtml(categoria)}</span>
+                </td>
+                <td>
+                    <span class="${claseBadgePrioridadAdmin(prioridad)}">${escaparHtml(prioridad)}</span>
+                </td>
+                <td>
+                    <span class="${claseBadgeEstadoAdmin(estado)}">${escaparHtml(estado)}</span>
+                </td>
+                <td class="d-none d-lg-table-cell">
+                    <span class="small fw-semibold text-dark">${escaparHtml(adminNombre)}</span>
+                </td>
+                <td class="d-none d-xl-table-cell">
+                    <span class="small d-block text-truncate" style="max-width: 180px;">${escaparHtml(t.areaAfectada || '-')}</span>
+                </td>
+                <td class="small text-muted font-monospace text-nowrap d-none d-sm-table-cell">
+                    ${escaparHtml(formatearFechaIso(t.fechaRegistro))}
+                </td>
+                <td class="text-end pe-3 text-nowrap">
+                    <a href="/tickets/${t.id}" class="btn btn-sm btn-primario fw-semibold">
+                        <i class="bi bi-arrow-right-circle me-1"></i> Gestionar
+                    </a>
+                </td>
+            </tr>
+        `;
+    }).join('');
+}
+
+function aplicarFiltroTextoLocal() {
+    const texto = document.getElementById('filtroTexto').value.trim().toLowerCase();
+    const filas = document.querySelectorAll('#cuerpoTablaAdmin tr.fila-ticket');
+    let visibles = 0;
+    filas.forEach(fila => {
+        const coincide = !texto || fila.textContent.toLowerCase().includes(texto);
+        fila.style.display = coincide ? '' : 'none';
+        if (coincide) visibles++;
+    });
     document.getElementById('conteoFiltrados').innerText = visibles;
 }
 
-function limpiarFiltros() {
+function actualizarPaginacion(totalElementos) {
+    const barra = document.getElementById('barraPaginacionAdmin');
+    const info = document.getElementById('infoPaginacionAdmin');
+    const btnAnt = document.getElementById('btnPaginaAnterior');
+    const btnSig = document.getElementById('btnPaginaSiguiente');
+    if (!barra) return;
+
+    if (totalPaginasAdmin > 1) {
+        barra.classList.remove('d-none');
+        info.textContent = `Página ${paginaActualAdmin + 1} de ${totalPaginasAdmin} (${totalElementos} resultados)`;
+        btnAnt.disabled = paginaActualAdmin <= 0;
+        btnSig.disabled = paginaActualAdmin >= totalPaginasAdmin - 1;
+    } else {
+        barra.classList.add('d-none');
+    }
+}
+
+function cambiarPaginaAdmin(delta) {
+    const nueva = paginaActualAdmin + delta;
+    if (nueva >= 0 && nueva < totalPaginasAdmin) {
+        consultarTicketsServidor(nueva);
+    }
+}
+
+async function limpiarFiltros() {
     document.getElementById('filtroTexto').value = '';
     document.getElementById('filtroEstado').value = '';
     document.getElementById('filtroPrioridad').value = '';
     document.getElementById('filtroCategoria').value = '';
-    aplicarFiltrosSinRecarga();
+    document.getElementById('filtroAdministrador').value = '';
+    document.getElementById('filtroFechaDesde').value = '';
+    document.getElementById('filtroFechaHasta').value = '';
+    await consultarTicketsServidor(0);
+    mostrarAvisoAdmin('Filtros restablecidos', 'Se muestran todos los tickets activos.', 'primary');
 }
+
+async function actualizarTodoPanel() {
+    const btn = document.getElementById('btnActualizarPanel');
+    const htmlOriginal = btn ? btn.innerHTML : '';
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Actualizando...';
+    }
+    try {
+        await Promise.all([cargarGraficaEstados(), cargarGraficaEncuestas(), consultarTicketsServidor(paginaActualAdmin)]);
+        mostrarAvisoAdmin('Panel actualizado', 'Gráficas y listado de tickets actualizados sin recargar la página.', 'success');
+    } finally {
+        if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = htmlOriginal;
+        }
+    }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    const flash = document.getElementById('flashMensajeAdmin');
+    if (flash) {
+        mostrarAvisoAdmin('Actualización', flash.innerText.trim(), 'success');
+    }
+    cargarGraficaEstados();
+    cargarGraficaEncuestas();
+});
 </script>
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 </body>
 </html>

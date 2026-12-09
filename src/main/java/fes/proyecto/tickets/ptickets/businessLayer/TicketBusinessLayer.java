@@ -12,6 +12,7 @@ import java.util.concurrent.ThreadLocalRandom;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.lang.Nullable;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -26,6 +27,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import fes.proyecto.tickets.ptickets.core.services.EmailService;
 import fes.proyecto.tickets.ptickets.dtos.AceptarSolucionDtoIn;
 import fes.proyecto.tickets.ptickets.dtos.CambioEstadoDtoIn;
+import fes.proyecto.tickets.ptickets.dtos.ConteoEstadoDto;
 import fes.proyecto.tickets.ptickets.dtos.HistorialEstadoDto;
 import fes.proyecto.tickets.ptickets.dtos.IdDto;
 import fes.proyecto.tickets.ptickets.dtos.PaginaDto;
@@ -106,7 +108,7 @@ public class TicketBusinessLayer {
             IEstadoTicketRepository estadoRepository,
             IHistorialEstadoRepository historialRepository,
             PlatformTransactionManager transactionManager,
-            EmailService emailService) {
+            @Nullable EmailService emailService) {
         this.ticketRepository = ticketRepository;
         this.usuarioRepository = usuarioRepository;
         this.categoriaRepository = categoriaRepository;
@@ -149,7 +151,7 @@ public class TicketBusinessLayer {
             IPrioridadRepository prioridadRepository,
             IEstadoTicketRepository estadoRepository,
             PlatformTransactionManager transactionManager,
-            EmailService emailService) {
+            @Nullable EmailService emailService) {
         this(ticketRepository, usuarioRepository, categoriaRepository, prioridadRepository,
                 estadoRepository, null, transactionManager, emailService);
     }
@@ -342,6 +344,42 @@ public class TicketBusinessLayer {
         }
         return ticketRepository.findByActivoTrueOrderByFechaRegistroDesc().stream()
                 .map(t -> Mappers.toDto(t, obtenerTransicionesPermitidas(t.getEstado().getNombre())))
+                .toList();
+    }
+
+    /**
+     * Conteo real de tickets activos por estado para las gráficas del panel administrador (Punto 7.2).
+     */
+    @Transactional(readOnly = true)
+    public List<ConteoEstadoDto> obtenerConteoPorEstado() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || !auth.isAuthenticated()) {
+            throw new AccesoDenegadoException("Se requiere una sesión autenticada para consultar métricas de tickets.");
+        }
+        boolean esAdmin = auth.getAuthorities().stream().anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
+        if (!esAdmin) {
+            throw new AccesoDenegadoException("Acceso restringido a administradores.");
+        }
+
+        java.util.LinkedHashMap<String, Long> conteos = new java.util.LinkedHashMap<>();
+        conteos.put(ESTADO_ABIERTO, 0L);
+        conteos.put(ESTADO_REGISTRADO, 0L);
+        conteos.put(ESTADO_EN_PROCESO, 0L);
+        conteos.put(ESTADO_EN_PAUSA, 0L);
+        conteos.put(ESTADO_RESUELTO, 0L);
+        conteos.put(ESTADO_CERRADO, 0L);
+
+        List<Object[]> filas = ticketRepository.contarTicketsPorEstado();
+        if (filas != null) {
+            for (Object[] fila : filas) {
+                if (fila != null && fila.length >= 2 && fila[0] != null && fila[1] instanceof Number num) {
+                    conteos.put(fila[0].toString(), num.longValue());
+                }
+            }
+        }
+
+        return conteos.entrySet().stream()
+                .map(e -> new ConteoEstadoDto(e.getKey(), e.getValue()))
                 .toList();
     }
 
