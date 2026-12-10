@@ -5,6 +5,12 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,11 +32,32 @@ public class VerificacionCorreoBusinessLayer {
     public static final int SEGUNDOS_ESPERA_REENVIO = 60;
     public static final int MINUTOS_BLOQUEO_INTENTOS = 5;
 
+    /** Perfil para pruebas automatizadas (Postman/Newman contra Docker); nunca se activa en producción. */
+    public static final String PERFIL_PRUEBAS = "pruebas";
+
+    private static final Logger log = LoggerFactory.getLogger(VerificacionCorreoBusinessLayer.class);
+
     private final SecureRandom secureRandom = new SecureRandom();
     private final ICodigoVerificacionRepository codigoRepository;
     private final IUsuarioRepository usuarioRepository;
     private final EmailService emailService;
+    // Código fijo solo con el perfil "pruebas"; en cualquier otro caso es null y el código es aleatorio
+    private final String codigoFijoPruebas;
 
+    @Autowired
+    public VerificacionCorreoBusinessLayer(
+            ICodigoVerificacionRepository codigoRepository,
+            IUsuarioRepository usuarioRepository,
+            EmailService emailService,
+            Environment environment,
+            @Value("${app.pruebas.codigo-verificacion:}") String codigoPruebas) {
+        this.codigoRepository = codigoRepository;
+        this.usuarioRepository = usuarioRepository;
+        this.emailService = emailService;
+        this.codigoFijoPruebas = resolverCodigoFijo(environment, codigoPruebas);
+    }
+
+    // Constructor de compatibilidad para pruebas unitarias: siempre código aleatorio
     public VerificacionCorreoBusinessLayer(
             ICodigoVerificacionRepository codigoRepository,
             IUsuarioRepository usuarioRepository,
@@ -38,6 +65,28 @@ public class VerificacionCorreoBusinessLayer {
         this.codigoRepository = codigoRepository;
         this.usuarioRepository = usuarioRepository;
         this.emailService = emailService;
+        this.codigoFijoPruebas = null;
+    }
+
+    /**
+     * APP_CODIGO_VERIFICACION_PRUEBAS solo se usa si el perfil "pruebas" está activo y el valor tiene
+     * 6 dígitos. Fuera de ese perfil se ignora aunque la variable exista.
+     */
+    private static String resolverCodigoFijo(Environment environment, String codigoPruebas) {
+        if (environment == null || !environment.acceptsProfiles(Profiles.of(PERFIL_PRUEBAS))) {
+            return null;
+        }
+        if (codigoPruebas == null || !codigoPruebas.trim().matches("\\d{6}")) {
+            log.warn("Perfil 'pruebas' activo sin APP_CODIGO_VERIFICACION_PRUEBAS válido (6 dígitos): el código será aleatorio.");
+            return null;
+        }
+        log.warn("Perfil 'pruebas' activo: los códigos de verificación de correo usan el valor fijo de APP_CODIGO_VERIFICACION_PRUEBAS.");
+        return codigoPruebas.trim();
+    }
+
+    /** true si los códigos de verificación usan el valor fijo del perfil "pruebas". */
+    public boolean usaCodigoFijo() {
+        return codigoFijoPruebas != null;
     }
 
     @Transactional
@@ -50,7 +99,9 @@ public class VerificacionCorreoBusinessLayer {
             codigoRepository.saveAll(activos);
         }
 
-        String codigo = String.format("%06d", secureRandom.nextInt(1_000_000));
+        String codigo = codigoFijoPruebas != null
+                ? codigoFijoPruebas
+                : String.format("%06d", secureRandom.nextInt(1_000_000));
         CodigoVerificacion nuevo = new CodigoVerificacion();
         nuevo.setUsuario(usuario);
         nuevo.setCodigo(codigo);

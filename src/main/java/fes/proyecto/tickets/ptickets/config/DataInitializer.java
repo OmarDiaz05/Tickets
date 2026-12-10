@@ -5,6 +5,7 @@ import java.util.List;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Profile;
@@ -19,7 +20,8 @@ import fes.proyecto.tickets.ptickets.repositories.IUsuarioRepository;
 /**
  * Apartado 4.6 — Carga de datos de prueba al arrancar la aplicación:
  * - Lista de números de empleado autorizados para el registro de administradores (de un solo uso).
- * - Usuarios de prueba fijos (cliente y administrador) para reproducibilidad de reportes y pruebas.
+ * - Usuarios de prueba fijos y verificados: cliente.fijo y admin.fijo, y además cliente2.fijo y
+ *   admin2.fijo (para probar permisos entre usuarios del mismo rol, por ejemplo con Postman).
  * - Restringido a entornos que no sean de producción (!prod).
  * Los catálogos (roles, estados, prioridades y categorías) los carga Flyway con V2__catalogos.sql.
  */
@@ -34,18 +36,35 @@ public class DataInitializer implements CommandLineRunner {
     // Contraseñas en texto plano tomadas del entorno (.env); nunca se escriben en el log
     private final String passwordCliente;
     private final String passwordAdmin;
+    private final String passwordCliente2;
+    private final String passwordAdmin2;
 
+    @Autowired
     public DataInitializer(
             INumeroEmpleadoRepository numeroEmpleadoRepository,
             IUsuarioRepository usuarioRepository,
             PasswordEncoder passwordEncoder,
             @Value("${app.seed.cliente-password:}") String passwordCliente,
-            @Value("${app.seed.admin-password:}") String passwordAdmin) {
+            @Value("${app.seed.admin-password:}") String passwordAdmin,
+            @Value("${app.seed.cliente2-password:}") String passwordCliente2,
+            @Value("${app.seed.admin2-password:}") String passwordAdmin2) {
         this.numeroEmpleadoRepository = numeroEmpleadoRepository;
         this.usuarioRepository = usuarioRepository;
         this.passwordEncoder = passwordEncoder;
         this.passwordCliente = passwordCliente;
         this.passwordAdmin = passwordAdmin;
+        this.passwordCliente2 = passwordCliente2;
+        this.passwordAdmin2 = passwordAdmin2;
+    }
+
+    // Constructor de compatibilidad: solo los dos usuarios fijos originales
+    public DataInitializer(
+            INumeroEmpleadoRepository numeroEmpleadoRepository,
+            IUsuarioRepository usuarioRepository,
+            PasswordEncoder passwordEncoder,
+            String passwordCliente,
+            String passwordAdmin) {
+        this(numeroEmpleadoRepository, usuarioRepository, passwordEncoder, passwordCliente, passwordAdmin, null, null);
     }
 
     @Override
@@ -90,49 +109,40 @@ public class DataInitializer implements CommandLineRunner {
     }
 
     private void cargarUsuariosPruebaFijos() {
-        // Usuario CLIENTE fijo de prueba (Fase 4, página 5 del plan de trabajo)
-        String emailCliente = "cliente.fijo@aragon.unam.mx";
-        if (!usuarioRepository.existsByEmail(emailCliente)) {
-            if (estaVacia(passwordCliente)) {
-                log.warn("No se creó el usuario cliente de prueba {}: falta la variable APP_SEED_CLIENTE_PASSWORD.", emailCliente);
-            } else {
-                Usuario cliente = new Usuario();
-                cliente.setNombre("Cliente Fijo de Prueba");
-                cliente.setEmail(emailCliente);
-                cliente.setTelefono("5512345678");
-                cliente.setPassword(passwordEncoder.encode(passwordCliente));
-                cliente.setRol("CLIENTE");
-                cliente.setNumeroEmpleado(null);
-                cliente.setVerificado(true);
-                cliente.setActivo(true);
-                cliente.setFechaRegistro(LocalDateTime.now());
-                cliente.setGuid("guid-cliente-fijo-001");
-                usuarioRepository.save(cliente);
-                log.info("Usuario cliente fijo de prueba creado: {}", emailCliente);
-            }
-        }
+        crearUsuarioFijo("cliente.fijo@aragon.unam.mx", "Cliente Fijo de Prueba", "CLIENTE", null,
+                "5512345678", "guid-cliente-fijo-001", passwordCliente, "APP_SEED_CLIENTE_PASSWORD");
+        crearUsuarioFijo("admin.fijo@aragon.unam.mx", "Administrador Fijo de Prueba", "ADMIN", "100000000",
+                "5587654321", "guid-admin-fijo-001", passwordAdmin, "APP_SEED_ADMIN_PASSWORD");
+        // Segundo cliente y segundo administrador, opcionales (sin su variable no se crean)
+        crearUsuarioFijo("cliente2.fijo@aragon.unam.mx", "Cliente Fijo de Prueba Dos", "CLIENTE", null,
+                "5512345679", "guid-cliente-fijo-002", passwordCliente2, "APP_SEED_CLIENTE2_PASSWORD");
+        crearUsuarioFijo("admin2.fijo@aragon.unam.mx", "Administrador Fijo de Prueba Dos", "ADMIN", "100000010",
+                "5587654322", "guid-admin-fijo-002", passwordAdmin2, "APP_SEED_ADMIN2_PASSWORD");
+    }
 
-        // Usuario ADMIN fijo de prueba (Fase 4, página 5 del plan de trabajo)
-        String emailAdmin = "admin.fijo@aragon.unam.mx";
-        if (!usuarioRepository.existsByEmail(emailAdmin)) {
-            if (estaVacia(passwordAdmin)) {
-                log.warn("No se creó el usuario administrador de prueba {}: falta la variable APP_SEED_ADMIN_PASSWORD.", emailAdmin);
-            } else {
-                Usuario admin = new Usuario();
-                admin.setNombre("Administrador Fijo de Prueba");
-                admin.setEmail(emailAdmin);
-                admin.setTelefono("5587654321");
-                admin.setPassword(passwordEncoder.encode(passwordAdmin));
-                admin.setRol("ADMIN");
-                admin.setNumeroEmpleado("100000000");
-                admin.setVerificado(true);
-                admin.setActivo(true);
-                admin.setFechaRegistro(LocalDateTime.now());
-                admin.setGuid("guid-admin-fijo-001");
-                usuarioRepository.save(admin);
-                log.info("Usuario administrador fijo de prueba creado: {}", emailAdmin);
-            }
+    /** Crea el usuario fijo (verificado y activo) si no existe y su contraseña está definida en el entorno. */
+    private void crearUsuarioFijo(String email, String nombre, String rol, String numeroEmpleado,
+                                  String telefono, String guid, String password, String variableEntorno) {
+        if (usuarioRepository.existsByEmail(email)) {
+            return;
         }
+        if (estaVacia(password)) {
+            log.warn("No se creó el usuario de prueba {}: falta la variable {}.", email, variableEntorno);
+            return;
+        }
+        Usuario usuario = new Usuario();
+        usuario.setNombre(nombre);
+        usuario.setEmail(email);
+        usuario.setTelefono(telefono);
+        usuario.setPassword(passwordEncoder.encode(password));
+        usuario.setRol(rol);
+        usuario.setNumeroEmpleado(numeroEmpleado);
+        usuario.setVerificado(true);
+        usuario.setActivo(true);
+        usuario.setFechaRegistro(LocalDateTime.now());
+        usuario.setGuid(guid);
+        usuarioRepository.save(usuario);
+        log.info("Usuario fijo de prueba creado: {} ({})", email, rol);
     }
 
     private static boolean estaVacia(String valor) {

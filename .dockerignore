@@ -2,6 +2,8 @@
 .gitignore
 .gradle
 .env
+.env.pruebas
+postman
 build
 uploads
 docs/capturas
