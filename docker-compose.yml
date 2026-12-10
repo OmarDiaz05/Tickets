@@ -35,6 +35,11 @@ services:
       DB_USERNAME: ${POSTGRES_USER:-tickets_user}
       DB_PASSWORD: ${POSTGRES_PASSWORD:-cambiar_en_env}
       UPLOAD_DIR: /app/uploads
+      STORAGE_TIPO: ${STORAGE_TIPO:-local}
+      R2_ACCOUNT_ID: ${R2_ACCOUNT_ID:-}
+      R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-}
+      R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-}
+      R2_BUCKET: ${R2_BUCKET:-}
       MAIL_HOST: ${MAIL_HOST:-smtp.gmail.com}
       MAIL_PORT: ${MAIL_PORT:-587}
       MAIL_USERNAME: ${MAIL_USERNAME:-}

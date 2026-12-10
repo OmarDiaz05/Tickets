@@ -111,4 +111,4 @@ El `Dockerfile` multi-stage incluido es compatible con plataformas de contenedor
    - `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_HABILITADO`
    - `MAIL_PROVEEDOR=brevo`, `BREVO_API_KEY`, `MAIL_REMITENTE`, `MAIL_REMITENTE_NOMBRE` (en hostings gratuitos que bloquean SMTP; el remitente debe estar verificado en Brevo)
    - `APP_SEED_CLIENTE_PASSWORD`, `APP_SEED_ADMIN_PASSWORD`, `APP_DEMO_CLIENTE_PASSWORD`, `APP_DEMO_ADMIN_PASSWORD` (solo si se usan los usuarios de prueba o el perfil `demo`; sin valor, esos usuarios no se crean)
-3. Montar un disco persistente en `/app/uploads` y configurar `UPLOAD_DIR=/app/uploads` si se requiere conservar adjuntos entre reinicios del servicio.
+3. Para conservar los adjuntos entre reinicios: usar `STORAGE_TIPO=r2` con `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` y `R2_BUCKET` (bucket privado de Cloudflare R2; si falta alguna, la aplicación no arranca e indica cuál), o montar un disco persistente en `/app/uploads` con `UPLOAD_DIR=/app/uploads`.

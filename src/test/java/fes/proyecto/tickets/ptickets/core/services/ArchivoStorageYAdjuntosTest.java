@@ -14,6 +14,7 @@ import org.springframework.core.io.Resource;
 import org.springframework.mock.web.MockMultipartFile;
 
 import fes.proyecto.tickets.ptickets.core.services.ArchivoStorageService.ArchivoGuardado;
+import fes.proyecto.tickets.ptickets.core.services.almacenamiento.LocalArchivoStorageService;
 import fes.proyecto.tickets.ptickets.exceptions.RecursoNoEncontradoException;
 import fes.proyecto.tickets.ptickets.exceptions.SolicitudInvalidaException;
 
@@ -29,7 +30,7 @@ class ArchivoStorageYAdjuntosTest {
 
     @BeforeEach
     void setUp() {
-        storageService = new ArchivoStorageService(tempDir.toString());
+        storageService = new LocalArchivoStorageService(tempDir.toString());
     }
 
     @Test
