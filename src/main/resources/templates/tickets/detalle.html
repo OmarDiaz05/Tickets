@@ -377,6 +377,9 @@
                         <div class="mb-2">
                             <textarea id="textoComentario" class="form-control" rows="2"
                                       placeholder="Escribe una actualización, resultado de ping/tracert o consulta..." required></textarea>
+                            <div class="d-flex justify-content-end">
+                                <small id="contadorComentario" class="text-muted" aria-live="polite">0/2000</small>
+                            </div>
                         </div>
                         <div id="vistaPreviaLocalChat" class="mb-2 d-none align-items-center gap-2 p-2 bg-light border rounded">
                             <img id="imgPreviaLocalChat" src="" alt="Vista previa chat" class="rounded border d-none" style="max-height: 60px; max-width: 90px; object-fit: cover;">
@@ -384,7 +387,20 @@
                             <button type="button" id="btnLimpiarPreviaChat" class="btn btn-sm btn-outline-secondary"><i class="bi bi-x"></i></button>
                         </div>
                         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
-                            <div class="flex-grow-1">
+                            <div class="dropdown dropup">
+                                <button type="button" class="btn btn-outline-secondary btn-sm" id="btnEmojis"
+                                        data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false"
+                                        aria-label="Insertar emoji" title="Insertar emoji">😊</button>
+                                <div class="dropdown-menu p-2 shadow menu-emojis" aria-labelledby="btnEmojis">
+                                    <div id="rejillaEmojis" class="rejilla-emojis"></div>
+                                </div>
+                            </div>
+                            <button type="button" class="btn btn-outline-secondary btn-sm" id="btnTomarFoto" title="Tomar foto">
+                                <i class="bi bi-camera-fill me-1"></i><span class="d-none d-sm-inline">Tomar foto</span>
+                            </button>
+                            <input type="file" id="inputCamaraMovil" class="d-none" accept="image/*" capture="environment"
+                                   aria-label="Tomar foto con la cámara">
+                            <div class="flex-grow-1 campo-archivo-chat">
                                 <input type="file" id="archivoComentario" class="form-control form-control-sm"
                                        accept=".jpg,.jpeg,.png,.gif,.webp,.pdf,.txt,.cfg,.conf,.log">
                             </div>
@@ -546,6 +562,39 @@
                     <i class="bi bi-download me-1"></i> Descargar
                 </a>
                 <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cerrar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Cámara web para adjuntar una foto al comentario (en celular se usa la cámara del sistema) -->
+<div th:if="${ticket.estadoNombre != 'Cerrado'}" class="modal fade" id="modalCamara" tabindex="-1" aria-labelledby="modalCamaraLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg modal-fullscreen-sm-down">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title fw-bold" id="modalCamaraLabel"><i class="bi bi-camera-fill me-2"></i>Tomar foto</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body text-center bg-dark p-3">
+                <div id="mensajeCamara" class="alert alert-warning small text-start mb-3 d-none" role="alert"></div>
+                <video id="videoCamara" class="camara-vista rounded d-none" autoplay playsinline muted></video>
+                <img id="fotoCapturada" class="camara-vista rounded d-none" alt="Foto capturada">
+                <canvas id="lienzoCaptura" class="d-none"></canvas>
+            </div>
+            <div class="modal-footer bg-light flex-wrap gap-2">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-outline-primary d-none" id="btnElegirArchivoCamara">
+                    <i class="bi bi-folder2-open me-1"></i> Elegir archivo
+                </button>
+                <button type="button" class="btn btn-outline-secondary d-none" id="btnRepetirFoto">
+                    <i class="bi bi-arrow-counterclockwise me-1"></i> Repetir
+                </button>
+                <button type="button" class="btn btn-primary d-none" id="btnCapturarFoto">
+                    <i class="bi bi-camera me-1"></i> Capturar
+                </button>
+                <button type="button" class="btn btn-success fw-semibold d-none" id="btnUsarFoto">
+                    <i class="bi bi-check-lg me-1"></i> Usar foto
+                </button>
             </div>
         </div>
     </div>
@@ -725,6 +774,7 @@ function abrirVistaPreviaImagen(urlVista, nombre, urlDescarga) {
 }
 </script>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script th:src="@{/js/comentarios-multimedia.js}" defer></script>
 <script th:inline="javascript">
     const TICKET_ID = /*[[${ticket.id}]]*/ 0;
     let estadoActualTicket = /*[[${ticket.estadoNombre}]]*/ '';
@@ -732,7 +782,6 @@ function abrirVistaPreviaImagen(urlVista, nombre, urlDescarga) {
     let cargaInicialComentariosCompleta = false;
     let totalComentariosConocido = -1;
     let urlObjetoPreviaAdjunto = null;
-    let urlObjetoPreviaChat = null;
 
     function obtenerCookieCsrf(nombre) {
         const valor = `; ${document.cookie}`;
@@ -881,22 +930,10 @@ function abrirVistaPreviaImagen(urlVista, nombre, urlDescarga) {
 
     // ---------- Chat automático sin recargar página ----------
 
+    // La vista previa, la compresión de fotos y la cámara están en /js/comentarios-multimedia.js
     function limpiarPreviaChat() {
-        const input = document.getElementById('archivoComentario');
-        const caja = document.getElementById('vistaPreviaLocalChat');
-        const img = document.getElementById('imgPreviaLocalChat');
-        if (urlObjetoPreviaChat) {
-            URL.revokeObjectURL(urlObjetoPreviaChat);
-            urlObjetoPreviaChat = null;
-        }
-        if (input) input.value = '';
-        if (img) {
-            img.src = '';
-            img.classList.add('d-none');
-        }
-        if (caja) {
-            caja.classList.add('d-none');
-            caja.classList.remove('d-flex');
+        if (window.comentarioMultimedia) {
+            window.comentarioMultimedia.limpiar();
         }
     }
 
@@ -919,8 +956,10 @@ function abrirVistaPreviaImagen(urlVista, nombre, urlDescarga) {
             if (cargaInicialComentariosCompleta && notificarNuevo && nuevoUltimoId !== null
                     && (ultimoComentarioId === null || nuevoUltimoId > ultimoComentarioId)) {
                 const ultimo = lista[lista.length - 1];
-                const extracto = ultimo.texto && ultimo.texto.length > 70
-                    ? ultimo.texto.substring(0, 70) + '...'
+                // Array.from separa por caracteres completos: el extracto nunca parte un emoji
+                const caracteres = Array.from(ultimo.texto || '');
+                const extracto = caracteres.length > 70
+                    ? caracteres.slice(0, 70).join('') + '...'
                     : (ultimo.texto || 'Nuevo mensaje');
                 mostrarAviso('Nuevo comentario', `${ultimo.usuarioNombre}: ${extracto}`, 'primary');
             }
@@ -1211,39 +1250,6 @@ function abrirVistaPreviaImagen(urlVista, nombre, urlDescarga) {
             });
         }
 
-        // Vista previa local de adjunto en chat
-        const inputChat = document.getElementById('archivoComentario');
-        const btnLimpiarChat = document.getElementById('btnLimpiarPreviaChat');
-        if (btnLimpiarChat) btnLimpiarChat.addEventListener('click', limpiarPreviaChat);
-
-        if (inputChat) {
-            inputChat.addEventListener('change', () => {
-                if (urlObjetoPreviaChat) {
-                    URL.revokeObjectURL(urlObjetoPreviaChat);
-                    urlObjetoPreviaChat = null;
-                }
-                const archivo = inputChat.files[0];
-                const caja = document.getElementById('vistaPreviaLocalChat');
-                const img = document.getElementById('imgPreviaLocalChat');
-                const nombre = document.getElementById('nombrePreviaLocalChat');
-                if (!archivo) {
-                    caja.classList.add('d-none');
-                    caja.classList.remove('d-flex');
-                    return;
-                }
-                nombre.textContent = `${archivo.name} (${formatearBytes(archivo.size)})`;
-                if (archivo.type && archivo.type.startsWith('image/')) {
-                    urlObjetoPreviaChat = URL.createObjectURL(archivo);
-                    img.src = urlObjetoPreviaChat;
-                    img.classList.remove('d-none');
-                } else {
-                    img.classList.add('d-none');
-                }
-                caja.classList.remove('d-none');
-                caja.classList.add('d-flex');
-            });
-        }
-
         // Envío de comentario sin recargar página vía fetch
         const formChat = document.getElementById('formComentarioChat');
         if (formChat) {
@@ -1252,19 +1258,26 @@ function abrirVistaPreviaImagen(urlVista, nombre, urlDescarga) {
                 const alerta = document.getElementById('alertaComentario');
                 const btn = document.getElementById('btnEnviarComentario');
                 const textoInput = document.getElementById('textoComentario');
-                const archivoInput = document.getElementById('archivoComentario');
+                const multimedia = window.comentarioMultimedia;
 
                 alerta.classList.add('d-none');
+                if (multimedia && !multimedia.textoDentroDelLimite()) {
+                    alerta.textContent = `El comentario no debe exceder ${multimedia.MAX_CARACTERES} caracteres.`;
+                    alerta.classList.remove('d-none');
+                    return;
+                }
                 const textoOriginal = btn.innerHTML;
                 btn.disabled = true;
                 btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Enviando...';
 
                 try {
-                    const teniaArchivo = archivoInput && archivoInput.files.length > 0;
+                    // Archivo elegido o foto de la cámara, ya comprimida a JPEG si era imagen
+                    const archivo = multimedia ? multimedia.archivo() : null;
+                    const teniaArchivo = archivo !== null;
                     const formData = new FormData();
                     formData.append('texto', textoInput.value);
                     if (teniaArchivo) {
-                        formData.append('archivo', archivoInput.files[0]);
+                        formData.append('archivo', archivo, archivo.name);
                     }
 
                     const resp = await fetch(`/api/v1/tickets/${TICKET_ID}/comentarios`, {
@@ -1282,6 +1295,7 @@ function abrirVistaPreviaImagen(urlVista, nombre, urlDescarga) {
 
                     textoInput.value = '';
                     limpiarPreviaChat();
+                    textoInput.dispatchEvent(new Event('input'));
                     await cargarComentarios(false, false);
                     if (teniaArchivo) {
                         await cargarAdjuntos();
