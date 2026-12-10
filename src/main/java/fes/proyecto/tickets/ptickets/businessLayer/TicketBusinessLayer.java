@@ -24,7 +24,6 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import fes.proyecto.tickets.ptickets.core.services.EmailService;
 import fes.proyecto.tickets.ptickets.dtos.AceptarSolucionDtoIn;
 import fes.proyecto.tickets.ptickets.dtos.CambioEstadoDtoIn;
 import fes.proyecto.tickets.ptickets.dtos.ConteoEstadoDto;
@@ -96,7 +95,7 @@ public class TicketBusinessLayer {
     private final IEstadoTicketRepository estadoRepository;
     private final IHistorialEstadoRepository historialRepository;
     private final TransactionTemplate transactionTemplate;
-    private final EmailService emailService;
+    private final NotificacionBusinessLayer notificacionBusinessLayer;
 
     // Constructor principal utilizado por Spring Boot (8 parámetros)
     @Autowired
@@ -108,7 +107,7 @@ public class TicketBusinessLayer {
             IEstadoTicketRepository estadoRepository,
             IHistorialEstadoRepository historialRepository,
             PlatformTransactionManager transactionManager,
-            @Nullable EmailService emailService) {
+            @Nullable NotificacionBusinessLayer notificacionBusinessLayer) {
         this.ticketRepository = ticketRepository;
         this.usuarioRepository = usuarioRepository;
         this.categoriaRepository = categoriaRepository;
@@ -116,10 +115,10 @@ public class TicketBusinessLayer {
         this.estadoRepository = estadoRepository;
         this.historialRepository = historialRepository;
         this.transactionTemplate = transactionManager != null ? new TransactionTemplate(transactionManager) : null;
-        this.emailService = emailService;
+        this.notificacionBusinessLayer = notificacionBusinessLayer;
     }
 
-    // Constructor de 7 parámetros sin EmailService (para TicketBusinessLayerTest)
+    // Constructor de 7 parámetros sin notificaciones (para TicketBusinessLayerTest)
     public TicketBusinessLayer(
             ITicketRepository ticketRepository,
             IUsuarioRepository usuarioRepository,
@@ -151,9 +150,9 @@ public class TicketBusinessLayer {
             IPrioridadRepository prioridadRepository,
             IEstadoTicketRepository estadoRepository,
             PlatformTransactionManager transactionManager,
-            @Nullable EmailService emailService) {
+            @Nullable NotificacionBusinessLayer notificacionBusinessLayer) {
         this(ticketRepository, usuarioRepository, categoriaRepository, prioridadRepository,
-                estadoRepository, null, transactionManager, emailService);
+                estadoRepository, null, transactionManager, notificacionBusinessLayer);
     }
 
     // Constructores para compatibilidad con pruebas unitarias locales
@@ -175,9 +174,9 @@ public class TicketBusinessLayer {
             IUsuarioRepository usuarioRepository,
             ICategoriaFallaRepository categoriaRepository,
             IPrioridadRepository prioridadRepository,
-            EmailService emailService) {
+            NotificacionBusinessLayer notificacionBusinessLayer) {
         this(ticketRepository, usuarioRepository, categoriaRepository, prioridadRepository,
-                estadoRepository, historialRepository, null, emailService);
+                estadoRepository, historialRepository, null, notificacionBusinessLayer);
     }
 
     // Creación de ticket con asignación al azar e idempotencia
@@ -261,6 +260,12 @@ public class TicketBusinessLayer {
             h.setUsuario(cliente);
             h.setMotivo("Registro inicial del ticket");
             historialRepository.save(h);
+        }
+
+        // Aviso (campana y correo) al administrador al que se asignó el ticket nuevo
+        if (notificacionBusinessLayer != null && guardado.getAdministradorAsignado() != null) {
+            notificacionBusinessLayer.notificarTicketAsignado(
+                    guardado, guardado.getAdministradorAsignado(), "Nuevo ticket registrado");
         }
 
         return new ResultadoRegistro(new IdDto(guardado.getId(), "Ticket " + folio + " creado"), false);
@@ -483,6 +488,9 @@ public class TicketBusinessLayer {
             throw new ReglaNegocioException("No se puede cambiar el estado de un ticket inactivo o cancelado.");
         }
 
+        // Todos los administradores pueden ver el ticket, pero solo el asignado cambia su estado
+        validarAdministradorAsignado(SecurityContextHolder.getContext().getAuthentication(), ticket);
+
         String estadoActual = ticket.getEstado().getNombre();
         String nuevoEstado = normalizarNombreEstado(dtoIn.getNuevoEstado());
 
@@ -573,16 +581,16 @@ public class TicketBusinessLayer {
 
         Ticket guardado = ticketRepository.save(ticket);
 
-        // Punto 6.11: Notificar al cliente sobre el cambio de estado
-        if (emailService != null && guardado.getUsuario() != null) {
-            emailService.enviarNotificacionCambioEstado(
-                    guardado.getUsuario().getEmail(),
-                    guardado.getUsuario().getNombre(),
-                    guardado.getFolio(),
-                    estadoActual,
-                    nuevoEstado,
-                    dtoIn.getMotivo()
-            );
+        // Avisos (campana y correo): si cambia el soporte, al cliente dueño; si el cliente acepta o
+        // rechaza la solución por esta vía, al administrador asignado
+        if (notificacionBusinessLayer != null) {
+            if (esCliente && ESTADO_CERRADO.equalsIgnoreCase(nuevoEstado)) {
+                notificacionBusinessLayer.notificarSolucionAceptada(guardado);
+            } else if (esCliente && ESTADO_EN_PROCESO.equalsIgnoreCase(nuevoEstado)) {
+                notificacionBusinessLayer.notificarSolucionRechazada(guardado, dtoIn.getMotivo());
+            } else {
+                notificacionBusinessLayer.notificarCambioEstado(guardado, estadoActual, nuevoEstado, dtoIn.getMotivo());
+            }
         }
 
         return Mappers.toDto(guardado, obtenerTransicionesPermitidas(guardado.getEstado().getNombre()));
@@ -633,28 +641,9 @@ public class TicketBusinessLayer {
 
         Ticket guardado = ticketRepository.save(ticket);
 
-        // Punto 6.11: Notificar cierre por aceptación de solución
-        if (emailService != null) {
-            if (guardado.getUsuario() != null) {
-                emailService.enviarNotificacionCambioEstado(
-                        guardado.getUsuario().getEmail(),
-                        guardado.getUsuario().getNombre(),
-                        guardado.getFolio(),
-                        ESTADO_RESUELTO,
-                        ESTADO_CERRADO,
-                        "Solución confirmada y ticket cerrado."
-                );
-            }
-            if (guardado.getAdministradorAsignado() != null) {
-                emailService.enviarNotificacionCambioEstado(
-                        guardado.getAdministradorAsignado().getEmail(),
-                        guardado.getAdministradorAsignado().getNombre(),
-                        guardado.getFolio(),
-                        ESTADO_RESUELTO,
-                        ESTADO_CERRADO,
-                        "El cliente confirmó la solución y cerró el ticket."
-                );
-            }
+        // Aviso (campana y correo) al administrador asignado
+        if (notificacionBusinessLayer != null) {
+            notificacionBusinessLayer.notificarSolucionAceptada(guardado);
         }
 
         return Mappers.toDto(guardado, Collections.emptySet());
@@ -703,16 +692,9 @@ public class TicketBusinessLayer {
 
         Ticket guardado = ticketRepository.save(ticket);
 
-        // Punto 6.11: Notificar al administrador asignado que la solución fue rechazada
-        if (emailService != null && guardado.getAdministradorAsignado() != null) {
-            emailService.enviarNotificacionCambioEstado(
-                    guardado.getAdministradorAsignado().getEmail(),
-                    guardado.getAdministradorAsignado().getNombre(),
-                    guardado.getFolio(),
-                    ESTADO_RESUELTO,
-                    ESTADO_EN_PROCESO,
-                    "Solución rechazada por el cliente: " + dtoIn.getMotivo().trim()
-            );
+        // Aviso (campana y correo) al administrador asignado
+        if (notificacionBusinessLayer != null) {
+            notificacionBusinessLayer.notificarSolucionRechazada(guardado, dtoIn.getMotivo());
         }
 
         return Mappers.toDto(guardado, obtenerTransicionesPermitidas(ESTADO_EN_PROCESO));
@@ -750,6 +732,11 @@ public class TicketBusinessLayer {
                 String nuevo = h.getEstadoNuevo() != null ? h.getEstadoNuevo().getNombre() : "";
                 String anterior = h.getEstadoAnterior() != null ? h.getEstadoAnterior().getNombre() : "";
 
+                // Asignaciones y reasignaciones de administrador: no son cambios de estado
+                if (anterior.equalsIgnoreCase(nuevo)) {
+                    continue;
+                }
+
                 if (fechaInicioAtencion == null && (ESTADO_REGISTRADO.equalsIgnoreCase(nuevo) || ESTADO_EN_PROCESO.equalsIgnoreCase(nuevo))) {
                     fechaInicioAtencion = h.getFechaHora();
                 }
@@ -778,6 +765,27 @@ public class TicketBusinessLayer {
 
         ticket.setDuracionAtencionMinutos(duracionAtencion);
         ticket.setDuracionInterrupcionMinutos(duracionInterrupcion);
+    }
+
+    /**
+     * Un ADMIN solo puede cambiar el estado de los tickets que tiene asignados.
+     * Las reglas del cliente (aceptar o rechazar en Resuelto) se validan aparte.
+     */
+    private void validarAdministradorAsignado(Authentication auth, Ticket ticket) {
+        if (auth == null || auth.getAuthorities().stream().noneMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()))) {
+            return;
+        }
+        Usuario asignado = ticket.getAdministradorAsignado();
+        if (asignado == null) {
+            throw new AccesoDenegadoException(
+                    "Este ticket aún no tiene administrador asignado; solo el administrador asignado puede cambiar su estado.");
+        }
+        boolean esElAsignado = auth.getPrincipal() instanceof UsuarioAutenticado sesion
+                && sesion.getId() == asignado.getId();
+        if (!esElAsignado) {
+            throw new AccesoDenegadoException(
+                    "Solo el administrador asignado (" + asignado.getNombre() + ") puede cambiar el estado de este ticket.");
+        }
     }
 
     private void validarTitularidadCliente(Authentication auth, Ticket ticket, String accion) {

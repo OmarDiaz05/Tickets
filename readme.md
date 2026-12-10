@@ -63,6 +63,11 @@ MAIL_PORT=587
 MAIL_USERNAME=
 MAIL_PASSWORD=
 MAIL_HABILITADO=false
+MAIL_PROVEEDOR=smtp
+MAIL_REMITENTE_NOMBRE=<definir>
+# Solo con MAIL_PROVEEDOR=brevo
+BREVO_API_KEY=<definir>
+MAIL_REMITENTE=<definir>
 
 # Contraseñas de los usuarios de prueba y demostración (elige tus propios valores)
 APP_SEED_CLIENTE_PASSWORD=<definir>
@@ -80,7 +85,11 @@ APP_DEMO_ADMIN_PASSWORD=<definir>
 | `MAIL_PORT` | No | `587` | Puerto SMTP con STARTTLS |
 | `MAIL_USERNAME` | No | *(vacío)* | Cuenta remitente SMTP |
 | `MAIL_PASSWORD` | No | *(vacío)* | Contraseña de aplicación SMTP |
-| `MAIL_HABILITADO` | No | `false` | `true` para envío SMTP real; `false` imprime códigos/notificaciones en consola |
+| `MAIL_HABILITADO` | No | `false` | `true` envía correos reales; `false` solo los registra en la consola |
+| `MAIL_PROVEEDOR` | No | `smtp` | `smtp` (Gmail con contraseña de aplicación, desarrollo local) o `brevo` (API HTTPS, para despliegues donde el hosting bloquea SMTP) |
+| `MAIL_REMITENTE_NOMBRE` | No | *(vacío)* | Nombre visible del remitente |
+| `BREVO_API_KEY` | Con `brevo` | *(vacío)* | Clave de API de Brevo |
+| `MAIL_REMITENTE` | Con `brevo` | *(vacío)* | Correo remitente verificado en Brevo (con `smtp` se usa `MAIL_USERNAME` si queda vacío) |
 | `APP_SEED_CLIENTE_PASSWORD` | No | *(vacío)* | Contraseña del cliente fijo de prueba; sin valor, no se crea |
 | `APP_SEED_ADMIN_PASSWORD` | No | *(vacío)* | Contraseña del administrador fijo de prueba; sin valor, no se crea |
 | `APP_DEMO_CLIENTE_PASSWORD` | No | *(vacío)* | Contraseña del cliente de demostración (perfil `demo`) |

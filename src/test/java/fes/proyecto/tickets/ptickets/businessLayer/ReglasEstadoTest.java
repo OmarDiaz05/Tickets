@@ -1,5 +1,7 @@
 package fes.proyecto.tickets.ptickets.businessLayer;
 
+import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
@@ -191,6 +193,7 @@ class ReglasEstadoTest {
             ticket.setFolio("TICK-2026-0001");
             ticket.setEstado(estadoEnProceso);
             ticket.setUsuario(cliente);
+            ticket.setAdministradorAsignado(admin); // solo el admin asignado cambia el estado
             ticket.setActivo(true);
 
             when(ticketRepository.findById(1)).thenReturn(Optional.of(ticket));
@@ -218,6 +221,7 @@ class ReglasEstadoTest {
             ticket.setFolio("TICK-2026-0001");
             ticket.setEstado(estadoEnProceso);
             ticket.setUsuario(cliente);
+            ticket.setAdministradorAsignado(admin); // solo el admin asignado cambia el estado
             ticket.setActivo(true);
 
             when(ticketRepository.findById(1)).thenReturn(Optional.of(ticket));
@@ -235,5 +239,38 @@ class ReglasEstadoTest {
         } finally {
             SecurityContextHolder.clearContext();
         }
+    }
+
+    @Test
+    @DisplayName("Duraciones — una reasignación de administrador durante la pausa no corta el conteo de la pausa")
+    void calcularDuraciones_IgnoraRegistrosDeAsignacionSinCambioDeEstado() {
+        LocalDateTime t0 = LocalDateTime.of(2026, 1, 10, 8, 0);
+        EstadoTicket abierto = new EstadoTicket(1, "Abierto", 1);
+        EstadoTicket registrado = new EstadoTicket(2, "Registrado", 2);
+
+        Ticket ticket = new Ticket();
+        ticket.setFechaRegistro(t0);
+
+        List<HistorialEstado> historial = List.of(
+                historial(abierto, registrado, t0.plusMinutes(10), null),
+                historial(registrado, estadoEnProceso, t0.plusMinutes(20), null),
+                historial(estadoEnProceso, estadoEnPausa, t0.plusMinutes(30), "Esperando refacción"),
+                historial(estadoEnPausa, estadoEnPausa, t0.plusMinutes(40), "Reasignación por baja del administrador"),
+                historial(estadoEnPausa, estadoEnProceso, t0.plusMinutes(60), null));
+
+        ticketBusinessLayer.calcularDuraciones(ticket, historial, t0.plusMinutes(100));
+
+        // Pausa completa de 30 minutos (30 a 60) descontada de la interrupción; atención desde Registrado
+        assertEquals(70L, ticket.getDuracionInterrupcionMinutos());
+        assertEquals(90L, ticket.getDuracionAtencionMinutos());
+    }
+
+    private static HistorialEstado historial(EstadoTicket anterior, EstadoTicket nuevo, LocalDateTime fecha, String motivo) {
+        HistorialEstado h = new HistorialEstado();
+        h.setEstadoAnterior(anterior);
+        h.setEstadoNuevo(nuevo);
+        h.setFechaHora(fecha);
+        h.setMotivo(motivo);
+        return h;
     }
 }

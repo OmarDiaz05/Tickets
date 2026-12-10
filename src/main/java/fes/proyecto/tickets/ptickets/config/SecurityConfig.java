@@ -101,6 +101,9 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/v1/tickets/*/encuesta").hasAnyRole("CLIENTE", "ADMIN")
                 .requestMatchers(HttpMethod.GET, "/api/v1/encuestas/**").hasRole("ADMIN")
 
+                // Campana de notificaciones: siempre sobre el usuario de la sesión
+                .requestMatchers("/api/v1/notificaciones", "/api/v1/notificaciones/**").hasAnyRole("CLIENTE", "ADMIN")
+
                 .anyRequest().authenticated())
 
             .csrf(csrf -> csrf

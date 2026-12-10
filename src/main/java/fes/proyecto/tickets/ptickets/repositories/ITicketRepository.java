@@ -29,6 +29,13 @@ public interface ITicketRepository extends JpaRepository<Ticket, Integer>, JpaSp
     List<Ticket> findByAdministradorAsignadoIdAndActivoTrueOrderByFechaRegistroDesc(int administradorId);
     long countByFechaRegistroBetween(LocalDateTime inicio, LocalDateTime fin);
 
+    /** Tickets activos sin administrador asignado, excepto los que están en el estado indicado (Cerrado). */
+    List<Ticket> findByAdministradorAsignadoIsNullAndActivoTrueAndEstadoNombreNotOrderByFechaRegistroAsc(String estadoExcluido);
+
+    /** Tickets activos de un administrador, excepto los que están en el estado indicado (Cerrado). */
+    List<Ticket> findByAdministradorAsignadoIdAndActivoTrueAndEstadoNombreNotOrderByFechaRegistroAsc(
+            int administradorId, String estadoExcluido);
+
     /**
      * Folios que empiezan con el prefijo dado, del consecutivo mayor al menor.
      * Se ordena primero por longitud porque el consecutivo puede crecer a 4 o

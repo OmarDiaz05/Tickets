@@ -455,3 +455,40 @@ footer {
         border: 1px solid #cbd5e1 !important;
     }
 }
+
+/* ---------- Campana de notificaciones ---------- */
+
+.campana-notificaciones .btn {
+    line-height: 1;
+}
+
+.menu-notificaciones {
+    width: 360px;
+    max-width: 92vw;
+    border: 1px solid var(--color-borde);
+}
+
+.lista-notificaciones {
+    max-height: 420px;
+    overflow-y: auto;
+}
+
+.notificacion-item {
+    white-space: normal;
+    padding: 0.6rem 0.9rem;
+    border-bottom: 1px solid var(--color-borde);
+    border-left: 3px solid transparent;
+}
+
+.notificacion-item.no-leida {
+    background-color: #eef4fb;
+    border-left-color: var(--color-secundario);
+}
+
+.notificacion-item .notificacion-titulo {
+    color: var(--color-primario);
+}
+
+.notificacion-item .notificacion-fecha {
+    font-size: 0.72rem;
+}

@@ -38,6 +38,7 @@ import fes.proyecto.tickets.ptickets.repositories.ICategoriaFallaRepository;
 import fes.proyecto.tickets.ptickets.repositories.IEstadoTicketRepository;
 import fes.proyecto.tickets.ptickets.repositories.IPrioridadRepository;
 import fes.proyecto.tickets.ptickets.repositories.IUsuarioRepository;
+import fes.proyecto.tickets.ptickets.security.UsuarioAutenticado;
 import jakarta.validation.Valid;
 
 /**
@@ -90,6 +91,16 @@ public class TicketWebController {
                     .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
             model.addAttribute("esAdmin", esAdmin);
         }
+    }
+
+    /** true si la sesión es el administrador asignado al ticket (el único que puede cambiar su estado). */
+    private static boolean esAdministradorAsignado(TicketDto ticket) {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        return auth != null
+                && auth.getAuthorities().stream().anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()))
+                && auth.getPrincipal() instanceof UsuarioAutenticado sesion
+                && ticket.getAdministradorAsignadoId() != null
+                && ticket.getAdministradorAsignadoId() == sesion.getId();
     }
 
     private void cargarCatalogos(Model model) {
@@ -187,6 +198,7 @@ public class TicketWebController {
             List<HistorialEstadoDto> historial = ticketBusinessLayer.obtenerHistorialPorTicketId(id);
             model.addAttribute("ticket", ticket);
             model.addAttribute("historial", historial);
+            model.addAttribute("esAdminAsignado", esAdministradorAsignado(ticket));
             model.addAttribute("adjuntos", adjuntoBusinessLayer != null ? adjuntoBusinessLayer.listarPorTicket(id) : List.of());
             EncuestaTicketDto encuesta = encuestaBusinessLayer != null
                     ? encuestaBusinessLayer.obtenerOpcionalPorTicketId(id).orElse(null)

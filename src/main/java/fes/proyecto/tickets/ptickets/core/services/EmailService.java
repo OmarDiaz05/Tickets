@@ -3,56 +3,76 @@ package fes.proyecto.tickets.ptickets.core.services;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.mail.javamail.JavaMailSender;
-import org.springframework.mail.javamail.MimeMessageHelper;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.event.TransactionPhase;
+import org.springframework.transaction.event.TransactionalEventListener;
+import org.springframework.web.util.HtmlUtils;
 
-import jakarta.mail.MessagingException;
-import jakarta.mail.internet.MimeMessage;
-// Clase para el manejo del envío de correos electrónicos con soporte para HTML y formato bonito
+import fes.proyecto.tickets.ptickets.core.services.correo.CorreoPendienteEvent;
+import fes.proyecto.tickets.ptickets.core.services.correo.ProveedorCorreo;
+
+/**
+ * Arma los correos HTML del sistema y los entrega con el proveedor elegido por MAIL_PROVEEDOR.
+ * El envío ocurre después de confirmar la transacción (AFTER_COMMIT): si la operación se revierte,
+ * el correo no sale. Un fallo del proveedor nunca se propaga: se registra en el log y se continúa.
+ * Con MAIL_HABILITADO=false solo se registra en el log.
+ */
 @Service
 public class EmailService {
 
     private static final Logger log = LoggerFactory.getLogger(EmailService.class);
 
-    private final JavaMailSender mailSender;
+    private final ApplicationEventPublisher publisher;
+    private final ProveedorCorreo proveedor;
+    private final boolean mailHabilitado;
 
-    @Value("${spring.mail.username:noreply@aragon.unam.mx}")
-    private String remitente;
-
-    @Value("${app.mail.habilitado:false}")
-    private boolean mailHabilitado;
-
-    public EmailService(@Autowired(required = false) JavaMailSender mailSender) {
-        this.mailSender = mailSender;
+    public EmailService(
+            ApplicationEventPublisher publisher,
+            ProveedorCorreo proveedor,
+            @Value("${app.mail.habilitado:false}") boolean mailHabilitado) {
+        this.publisher = publisher;
+        this.proveedor = proveedor;
+        this.mailHabilitado = mailHabilitado;
     }
 
+    /** Programa el correo; se entrega al confirmar la transacción actual (o de inmediato si no hay una). */
     public void enviarCorreoHtml(String destinatario, String asunto, String contenidoHtml, String respaldoTexto) {
-        if (!mailHabilitado || mailSender == null) {
-            log.info("[MODO LOCAL CORREO] Para: {} | Asunto: {} | Mensaje: {}", destinatario, asunto, respaldoTexto);
+        publisher.publishEvent(new CorreoPendienteEvent(destinatario, asunto, contenidoHtml, respaldoTexto));
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    public void entregar(CorreoPendienteEvent correo) {
+        if (!mailHabilitado) {
+            log.info("[MODO LOCAL CORREO] Para: {} | Asunto: {} | Mensaje: {}",
+                    correo.destinatario(), correo.asunto(), correo.respaldoTexto());
             return;
         }
-
         try {
-            MimeMessage mimeMessage = mailSender.createMimeMessage();
-            MimeMessageHelper helper = new MimeMessageHelper(mimeMessage, true, "UTF-8");
-            helper.setFrom(remitente);
-            helper.setTo(destinatario);
-            helper.setSubject(asunto);
-            helper.setText(respaldoTexto, contenidoHtml);
-
-            mailSender.send(mimeMessage);
-            log.info("Correo HTML enviado correctamente a {}", destinatario);
-        } catch (MessagingException | RuntimeException ex) {
-            log.error("No se pudo enviar el correo a {}: {}", destinatario, ex.getMessage());
+            proveedor.enviar(correo.destinatario(), correo.asunto(), correo.contenidoHtml(), correo.respaldoTexto());
+            log.info("Correo enviado con {} a {}", proveedor.nombre(), correo.destinatario());
+        } catch (RuntimeException ex) {
+            // Un fallo de envío nunca rompe la operación ya confirmada
+            log.error("No se pudo enviar el correo a {} con {}: {}", correo.destinatario(), proveedor.nombre(), ex.getMessage());
         }
+    }
+
+    /**
+     * Escapa un valor antes de insertarlo en una plantilla HTML: un nombre, motivo o comentario
+     * con etiquetas (&lt;a&gt;, &lt;img&gt;, &lt;script&gt;...) se muestra como texto y no altera el correo.
+     * Los saltos de línea se conservan como &lt;br&gt;. Solo para el HTML; el texto plano va sin escapar.
+     */
+    static String h(String valor) {
+        if (valor == null) {
+            return "";
+        }
+        return HtmlUtils.htmlEscape(valor, "UTF-8").replace("\r\n", "\n").replace("\n", "<br>");
     }
 
     public void enviarCorreo(String destinatario, String asunto, String cuerpoTexto) {
         String html = "<div style='font-family: Arial, sans-serif; color: #333; line-height: 1.5;'>"
-                + "<p>" + cuerpoTexto.replace("\n", "<br>") + "</p>"
+                + "<p>" + h(cuerpoTexto) + "</p>"
                 + "</div>";
         enviarCorreoHtml(destinatario, asunto, html, cuerpoTexto);
     }
@@ -83,7 +103,7 @@ public class EmailService {
                         Notificación automática — Por favor no respondas a este correo.
                     </div>
                 </div>
-                """.formatted(nombreUsuario, codigo);
+                """.formatted(h(nombreUsuario), h(codigo));
 
         enviarCorreoHtml(destinatario, asunto, html, respaldoTexto);
     }
@@ -119,7 +139,7 @@ public class EmailService {
                         </p>
                     </div>
                 </div>
-                """.formatted(folio, nombreCliente, estadoAnterior, estadoNuevo, detalleMotivo);
+                """.formatted(h(folio), h(nombreCliente), h(estadoAnterior), h(estadoNuevo), h(detalleMotivo));
 
         enviarCorreoHtml(destinatario, asunto, html, respaldoTexto);
     }
@@ -152,7 +172,43 @@ public class EmailService {
                         </p>
                     </div>
                 </div>
-                """.formatted(folio, nombreDestinatario, autorComentario, textoComentario);
+                """.formatted(h(folio), h(nombreDestinatario), h(autorComentario), h(textoComentario));
+
+        enviarCorreoHtml(destinatario, asunto, html, respaldoTexto);
+    }
+
+    /** Aviso al administrador que recibe un ticket por asignación automática o por reasignación. */
+    public void enviarNotificacionAsignacion(
+            String destinatario,
+            String nombreAdmin,
+            String folio,
+            String estadoActual,
+            String motivo) {
+
+        String asunto = "Se te asignó el Ticket " + folio;
+        String respaldoTexto = String.format(
+                "Hola %s,\n\nSe te asignó el ticket %s (estado actual: %s).\nMotivo: %s",
+                nombreAdmin, folio, estadoActual, motivo);
+
+        String html = """
+                <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 540px; margin: 0 auto; border: 1px solid #dee2e6; border-radius: 10px; overflow: hidden;">
+                    <div style="background-color: #0d6efd; color: #ffffff; padding: 18px 24px;">
+                        <h3 style="margin: 0;">Ticket Asignado — %s</h3>
+                    </div>
+                    <div style="padding: 24px; background-color: #ffffff; color: #212529;">
+                        <p style="margin-top: 0;">Hola <strong>%s</strong>,</p>
+                        <p>Ahora eres el administrador responsable de este ticket:</p>
+                        <div style="background-color: #f8f9fa; border-left: 4px solid #0d6efd; padding: 12px 16px; margin: 16px 0;">
+                            <p style="margin: 0 0 6px;"><strong>Folio:</strong> %s</p>
+                            <p style="margin: 0 0 6px;"><strong>Estado actual:</strong> %s</p>
+                            <p style="margin: 0;"><strong>Motivo:</strong> %s</p>
+                        </div>
+                        <p style="font-size: 13px; color: #6c757d; margin-bottom: 0;">
+                            Ingresa al Sistema de Tickets de Redes para dar seguimiento a la falla.
+                        </p>
+                    </div>
+                </div>
+                """.formatted(h(folio), h(nombreAdmin), h(folio), h(estadoActual), h(motivo));
 
         enviarCorreoHtml(destinatario, asunto, html, respaldoTexto);
     }

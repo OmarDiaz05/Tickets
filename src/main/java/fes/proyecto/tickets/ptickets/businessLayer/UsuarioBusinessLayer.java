@@ -38,17 +38,29 @@ public class UsuarioBusinessLayer {
     private final INumeroEmpleadoRepository numeroEmpleadoRepository;
     private final PasswordEncoder passwordEncoder;
     private final VerificacionCorreoBusinessLayer verificacionCorreoBusinessLayer;
+    private final AsignacionTicketBusinessLayer asignacionTicketBusinessLayer;
 
     @Autowired
     public UsuarioBusinessLayer(
             IUsuarioRepository repository,
             INumeroEmpleadoRepository numeroEmpleadoRepository,
             PasswordEncoder passwordEncoder,
-            VerificacionCorreoBusinessLayer verificacionCorreoBusinessLayer) {
+            VerificacionCorreoBusinessLayer verificacionCorreoBusinessLayer,
+            AsignacionTicketBusinessLayer asignacionTicketBusinessLayer) {
         this.repository = repository;
         this.numeroEmpleadoRepository = numeroEmpleadoRepository;
         this.passwordEncoder = passwordEncoder;
         this.verificacionCorreoBusinessLayer = verificacionCorreoBusinessLayer;
+        this.asignacionTicketBusinessLayer = asignacionTicketBusinessLayer;
+    }
+
+    // Constructor de compatibilidad sin asignación automática de tickets
+    public UsuarioBusinessLayer(
+            IUsuarioRepository repository,
+            INumeroEmpleadoRepository numeroEmpleadoRepository,
+            PasswordEncoder passwordEncoder,
+            VerificacionCorreoBusinessLayer verificacionCorreoBusinessLayer) {
+        this(repository, numeroEmpleadoRepository, passwordEncoder, verificacionCorreoBusinessLayer, null);
     }
 
     // Constructor de compatibilidad para pruebas unitarias existentes
@@ -56,7 +68,7 @@ public class UsuarioBusinessLayer {
             IUsuarioRepository repository,
             INumeroEmpleadoRepository numeroEmpleadoRepository,
             PasswordEncoder passwordEncoder) {
-        this(repository, numeroEmpleadoRepository, passwordEncoder, null);
+        this(repository, numeroEmpleadoRepository, passwordEncoder, null, null);
     }
 
     public List<UsuarioDto> obtenerTodos() {
@@ -122,6 +134,11 @@ public class UsuarioBusinessLayer {
             verificacionCorreoBusinessLayer.generarYEnviarCodigo(guardado);
         }
 
+        // Un administrador nuevo recibe, junto con los demás activos, los tickets que esperaban asignación
+        if ("ADMIN".equals(rol) && guardado.isActivo() && asignacionTicketBusinessLayer != null) {
+            asignacionTicketBusinessLayer.asignarTicketsPendientes();
+        }
+
         return new ResultadoRegistro(new IdDto(guardado.getId(), "Usuario registrado con éxito"), false);
     }
 
@@ -169,20 +186,36 @@ public class UsuarioBusinessLayer {
         }
     }
 
+    @Transactional
     public IdDto borrar(int id) {
         Usuario entity = buscarPorId(id);
         entity.setActivo(false);
         repository.save(entity);
 
+        // Los tickets no cerrados del administrador dado de baja pasan a otro administrador activo
+        if (esAdministrador(entity) && asignacionTicketBusinessLayer != null) {
+            asignacionTicketBusinessLayer.reasignarTicketsDeAdministrador(entity);
+        }
+
         return new IdDto(entity.getId(), "Usuario deshabilitado correctamente");
     }
 
+    @Transactional
     public IdDto activar(int id) {
         Usuario entity = buscarPorId(id);
         entity.setActivo(true);
         repository.save(entity);
 
+        // Un administrador reactivado participa en la asignación de los tickets pendientes
+        if (esAdministrador(entity) && asignacionTicketBusinessLayer != null) {
+            asignacionTicketBusinessLayer.asignarTicketsPendientes();
+        }
+
         return new IdDto(entity.getId(), "Usuario reactivado correctamente");
+    }
+
+    private static boolean esAdministrador(Usuario usuario) {
+        return usuario.getRol() != null && "ADMIN".equalsIgnoreCase(usuario.getRol().trim());
     }
 
     /**

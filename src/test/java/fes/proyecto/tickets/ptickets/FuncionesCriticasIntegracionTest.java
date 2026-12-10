@@ -90,6 +90,22 @@ class FuncionesCriticasIntegracionTest {
         return (MockHttpSession) res.getRequest().getSession(false);
     }
 
+    /** Sesión autenticada de un usuario sin pasar por el login (su contraseña puede ser desconocida). */
+    private static MockHttpSession sesionDe(Usuario u) {
+        fes.proyecto.tickets.ptickets.security.UsuarioAutenticado principal =
+                new fes.proyecto.tickets.ptickets.security.UsuarioAutenticado(
+                        u.getId(), u.getEmail(), u.getPassword(), u.getRol(), true);
+        org.springframework.security.core.context.SecurityContext contexto =
+                org.springframework.security.core.context.SecurityContextHolder.createEmptyContext();
+        contexto.setAuthentication(new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(
+                principal, null, principal.getAuthorities()));
+        MockHttpSession sesion = new MockHttpSession();
+        sesion.setAttribute(
+                org.springframework.security.web.context.HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY,
+                contexto);
+        return sesion;
+    }
+
     private int crearTicketComo(MockHttpSession sesion, String descripcion) throws Exception {
         CategoriaFalla cat = categoriaRepository.findByNombreIgnoreCase("Conectividad").orElseThrow();
         Prioridad prio = prioridadRepository.findByNombreIgnoreCase("Alta").orElseThrow();
@@ -277,9 +293,15 @@ class FuncionesCriticasIntegracionTest {
     @DisplayName("7.5.4 — Rechazo de solución regresa a En proceso con motivo obligatorio y Cerrado bloquea cambios")
     void reglasEstadoRechazoSolucionYCerradoFinal() throws Exception {
         MockHttpSession sesionCliente = loginApi("cliente.fijo@aragon.unam.mx", "Password123");
-        MockHttpSession sesionAdmin = loginApi("admin.fijo@aragon.unam.mx", "AdminPass123");
 
         int ticketId = crearTicketComo(sesionCliente, "Falla intermitente para prueba de rechazo 7.5");
+
+        // Solo el administrador asignado (al azar entre los activos) puede cambiar el estado
+        MvcResult detalle = mockMvc.perform(get("/api/v1/tickets/" + ticketId).session(sesionCliente))
+                .andExpect(status().isOk()).andReturn();
+        int idAdminAsignado = com.jayway.jsonpath.JsonPath.read(
+                detalle.getResponse().getContentAsString(), "$.administradorAsignadoId");
+        MockHttpSession sesionAdmin = sesionDe(usuarioRepository.findById(idAdminAsignado).orElseThrow());
 
         // Llevar a Resuelto: Abierto -> Registrado -> En proceso -> Resuelto
         mockMvc.perform(patch("/api/v1/tickets/" + ticketId + "/estado").session(sesionAdmin).with(csrf())

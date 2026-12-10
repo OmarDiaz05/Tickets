@@ -13,7 +13,6 @@ import org.springframework.web.multipart.MultipartFile;
 
 import fes.proyecto.tickets.ptickets.core.services.ArchivoStorageService;
 import fes.proyecto.tickets.ptickets.core.services.ArchivoStorageService.ArchivoGuardado;
-import fes.proyecto.tickets.ptickets.core.services.EmailService;
 import fes.proyecto.tickets.ptickets.dtos.AdjuntoTicketDto;
 import fes.proyecto.tickets.ptickets.dtos.ComentarioTicketDto;
 import fes.proyecto.tickets.ptickets.entities.AdjuntoTicket;
@@ -38,7 +37,7 @@ public class ComentarioBusinessLayer {
     private final IUsuarioRepository usuarioRepository;
     private final IAdjuntoTicketRepository adjuntoRepository;
     private final ArchivoStorageService storageService;
-    private final EmailService emailService;
+    private final NotificacionBusinessLayer notificacionBusinessLayer;
 
     public ComentarioBusinessLayer(
             IComentarioTicketRepository comentarioRepository,
@@ -46,13 +45,13 @@ public class ComentarioBusinessLayer {
             IUsuarioRepository usuarioRepository,
             IAdjuntoTicketRepository adjuntoRepository,
             ArchivoStorageService storageService,
-            EmailService emailService) {
+            NotificacionBusinessLayer notificacionBusinessLayer) {
         this.comentarioRepository = comentarioRepository;
         this.ticketRepository = ticketRepository;
         this.usuarioRepository = usuarioRepository;
         this.adjuntoRepository = adjuntoRepository;
         this.storageService = storageService;
-        this.emailService = emailService;
+        this.notificacionBusinessLayer = notificacionBusinessLayer;
     }
 
     @Transactional(readOnly = true)
@@ -118,25 +117,9 @@ public class ComentarioBusinessLayer {
             adjuntoGuardado = adjuntoRepository.save(adj);
         }
 
-        // Punto 6.11: Notificar al cliente cuando un administrador comenta (y al admin asignado si comenta el cliente)
-        if (emailService != null) {
-            Usuario cliente = ticket.getUsuario();
-            Usuario adminAsignado = ticket.getAdministradorAsignado();
-            if (cliente != null && cliente.getId() != autor.getId()) {
-                emailService.enviarNotificacionNuevoComentario(
-                        cliente.getEmail(),
-                        cliente.getNombre(),
-                        ticket.getFolio(),
-                        autor.getNombre(),
-                        guardado.getTexto());
-            } else if (adminAsignado != null && adminAsignado.getId() != autor.getId()) {
-                emailService.enviarNotificacionNuevoComentario(
-                        adminAsignado.getEmail(),
-                        adminAsignado.getNombre(),
-                        ticket.getFolio(),
-                        autor.getNombre(),
-                        guardado.getTexto());
-            }
+        // Aviso a la otra parte (campana y correo): si comenta el cliente, al admin asignado; si comenta un admin, al cliente
+        if (notificacionBusinessLayer != null) {
+            notificacionBusinessLayer.notificarComentario(ticket, autor, guardado.getTexto());
         }
 
         return toDto(guardado, adjuntoGuardado);
