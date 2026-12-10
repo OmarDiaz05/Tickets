@@ -38,7 +38,7 @@ out/
 
 ### Secretos ###
 .env
-.env.pruebas
+
 
 ### Pruebas con Postman/Newman ###
 postman/reportes/
