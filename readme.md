@@ -242,11 +242,20 @@ npm install
 npm test
 ```
 
-`npm test` espera a que la app responda, lee las contraseñas y el código de `.env.pruebas` (en la colección y el environment quedan vacíos), genera el archivo de más de 5 MB para la prueba de tamaño y deja el reporte HTML en `postman/reportes/` (ignorado por Git). Los cuerpos con contraseñas o códigos no se muestran en el reporte. Cada ejecución crea usuarios, tickets y guids nuevos, así que se puede correr varias veces seguidas sin reiniciar la base.
+`npm test` espera a que la app responda, toma las contraseñas y el código de `.env.pruebas` (si falta alguno, usa el del environment de Postman), genera el archivo de más de 5 MB para la prueba de tamaño y deja el reporte HTML en `postman/reportes/` (ignorado por Git). Los cuerpos con contraseñas o códigos no se muestran en el reporte. Cada ejecución crea usuarios, tickets y guids nuevos, así que se puede correr varias veces seguidas sin reiniciar la base.
 
 Carpetas de la colección, en orden: 01 Autenticación, 02 Registro y verificación, 03 Ciclo de vida completo, 04 Permisos, 05 Comentarios y adjuntos, 06 Notificaciones, 07 Recuperación de contraseña y 08 Errores.
 
-Para usarla desde la app de Postman: importa la colección y `postman/pruebas.postman_environment.json`, captura las contraseñas y el código en el environment (sin guardarlos en el repositorio) y define la carpeta `postman` como directorio de trabajo, para que encuentre `postman/archivos`.
+**Desde la app de Postman** (con el Docker de pruebas levantado, paso 2):
+
+1. Importa `postman/Pruebas_Completas.postman_collection.json` y `postman/pruebas.postman_environment.json`. El environment ya trae las contraseñas y el código de verificación de prueba, así que no hay que capturar nada.
+2. Elige el environment **pruebas** en el selector de arriba a la derecha.
+3. En *Settings → General → Working directory*, selecciona la carpeta `postman` del proyecto, para que encuentre los archivos de `postman/archivos`.
+4. Corre la colección completa con *Run collection*.
+
+La prueba de "Más de 5 MB" necesita `postman/archivos/excede-5mb.jpg`, que se genera la primera vez que corres `npm test`. Si solo usas la app de Postman, corre `npm test` una vez antes o esa petición fallará por falta del archivo.
+
+Las contraseñas del environment son de prueba y solo sirven contra la base desechable de Docker. Deben coincidir con `.env.pruebas`: si cambias una en `.env.pruebas`, actualiza el environment y recrea la base (`down -v` y `up`), porque los usuarios fijos conservan la contraseña con la que se crearon.
 
 **4. Apagar y borrar la base de pruebas:**
 

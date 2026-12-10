@@ -2,8 +2,9 @@
  * Corre la colección "Pruebas completas" con Newman contra la app en Docker (perfil "pruebas")
  * y deja el reporte HTML en postman/reportes.
  *
- * Las contraseñas y el código de verificación se leen de ../.env.pruebas y se pasan a Newman
- * en memoria: nunca se escriben en la colección, el environment ni el reporte.
+ * Las contraseñas y el código de verificación se toman de ../.env.pruebas (lo que usa Docker) y,
+ * si ese archivo no existe o le falta un valor, del environment pruebas.postman_environment.json.
+ * El reporte HTML no muestra los cuerpos de las peticiones que llevan contraseñas o códigos.
  *
  * Uso (desde la carpeta postman):  npm install   y luego   npm test
  */
@@ -22,7 +23,8 @@ const REPORTES = path.join(__dirname, 'reportes');
 function leerEnvPruebas() {
     const ruta = path.join(RAIZ, '.env.pruebas');
     if (!fs.existsSync(ruta)) {
-        throw new Error('No existe .env.pruebas. Cópialo desde .env.pruebas.example y define los valores.');
+        console.warn('No existe .env.pruebas: se usan los valores del environment de Postman.');
+        return {};
     }
     const valores = {};
     for (const linea of fs.readFileSync(ruta, 'utf8').split(/\r?\n/)) {
@@ -32,13 +34,39 @@ function leerEnvPruebas() {
     return valores;
 }
 
-function requerida(valores, nombre) {
-    const valor = valores[nombre];
-    if (!valor || valor.startsWith('<')) {
-        throw new Error(`Falta la variable ${nombre} en .env.pruebas.`);
-    }
-    return valor;
+/** Un valor vacío o un marcador como <definir> no cuenta como valor. */
+function tieneValor(valor) {
+    return typeof valor === 'string' && valor.trim() !== '' && !/^<.*>$/.test(valor.trim());
 }
+
+function leerEnvironmentPostman() {
+    const entorno = JSON.parse(fs.readFileSync(ENTORNO, 'utf8'));
+    return Object.fromEntries(entorno.values.filter(v => v.enabled !== false).map(v => [v.key, v.value]));
+}
+
+/** Valor de .env.pruebas; si falta, el del environment de Postman; si tampoco está, error claro. */
+function resolver(envPruebas, environment, variableEnv, clavePostman) {
+    const deEnv = envPruebas[variableEnv];
+    const dePostman = environment[clavePostman];
+    if (tieneValor(deEnv)) {
+        if (tieneValor(dePostman) && dePostman !== deEnv) {
+            console.warn(`${clavePostman}: el environment de Postman no coincide con ${variableEnv} de .env.pruebas; se usa .env.pruebas.`);
+        }
+        return deEnv;
+    }
+    if (tieneValor(dePostman)) {
+        return dePostman;
+    }
+    throw new Error(`Falta ${variableEnv} en .env.pruebas y ${clavePostman} en pruebas.postman_environment.json.`);
+}
+
+const CREDENCIALES = [
+    ['APP_SEED_CLIENTE_PASSWORD', 'passwordCliente'],
+    ['APP_SEED_CLIENTE2_PASSWORD', 'passwordCliente2'],
+    ['APP_SEED_ADMIN_PASSWORD', 'passwordAdmin'],
+    ['APP_SEED_ADMIN2_PASSWORD', 'passwordAdmin2'],
+    ['APP_CODIGO_VERIFICACION_PRUEBAS', 'codigoVerificacion']
+];
 
 /** Imagen de 5 MB + 1 KB para probar el límite de tamaño (se genera aquí para no subirla al repositorio). */
 function prepararArchivoGrande() {
@@ -77,15 +105,16 @@ function peticionesConSecretos(coleccion) {
 
 async function main() {
     const env = leerEnvPruebas();
-    const baseUrl = process.env.BASE_URL || `http://localhost:${env.APP_PORT || 8081}`;
-    const envVar = [
-        { key: 'baseUrl', value: baseUrl },
-        { key: 'passwordCliente', value: requerida(env, 'APP_SEED_CLIENTE_PASSWORD') },
-        { key: 'passwordCliente2', value: requerida(env, 'APP_SEED_CLIENTE2_PASSWORD') },
-        { key: 'passwordAdmin', value: requerida(env, 'APP_SEED_ADMIN_PASSWORD') },
-        { key: 'passwordAdmin2', value: requerida(env, 'APP_SEED_ADMIN2_PASSWORD') },
-        { key: 'codigoVerificacion', value: requerida(env, 'APP_CODIGO_VERIFICACION_PRUEBAS') }
-    ];
+    const environment = leerEnvironmentPostman();
+    const baseUrl = process.env.BASE_URL
+        || (env.APP_PORT ? `http://localhost:${env.APP_PORT}` : null)
+        || environment.baseUrl
+        || 'http://localhost:8081';
+    const envVar = [{ key: 'baseUrl', value: baseUrl }].concat(
+        CREDENCIALES.map(([variableEnv, clavePostman]) => ({
+            key: clavePostman,
+            value: resolver(env, environment, variableEnv, clavePostman)
+        })));
 
     prepararArchivoGrande();
     fs.mkdirSync(REPORTES, { recursive: true });
