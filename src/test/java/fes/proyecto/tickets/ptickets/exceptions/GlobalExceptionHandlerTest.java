@@ -236,4 +236,14 @@ class GlobalExceptionHandlerTest {
             logger.detachAppender(appender);
         }
     }
+
+    @Test
+    void archivoQueSuperaElLimiteDeMultipart_Retorna400ConElMensajeDeTamano() {
+        ResponseEntity<ErrorDto> response = handler.manejarArchivoExcedido(
+                new org.springframework.web.multipart.MaxUploadSizeExceededException(5L * 1024 * 1024));
+
+        assertEquals(400, response.getStatusCode().value());
+        assertEquals(400, response.getBody().getStatus());
+        assertEquals("El archivo excede el tamaño máximo permitido de 5 MB.", response.getBody().getMensaje());
+    }
 }

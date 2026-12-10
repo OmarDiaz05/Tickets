@@ -1,0 +1,12 @@
+{
+  "name": "tickets-pruebas-postman",
+  "private": true,
+  "description": "Pruebas de la API con Newman contra docker-compose.pruebas.yml (perfil pruebas)",
+  "scripts": {
+    "test": "node correr-pruebas.js"
+  },
+  "devDependencies": {
+    "newman": "^6.2.3",
+    "newman-reporter-htmlextra": "^1.23.1"
+  }
+}

@@ -87,6 +87,33 @@ class DataInitializerTest {
     }
 
     @Test
+    void run_ConLasCuatroVariables_CreaCuatroUsuariosVerificados() {
+        DataInitializer conCuatro = new DataInitializer(
+            numeroEmpleadoRepository,
+            usuarioRepository,
+            passwordEncoder,
+            "clave-cliente-prueba",
+            "clave-admin-prueba",
+            "clave-cliente2-prueba",
+            "clave-admin2-prueba");
+        when(numeroEmpleadoRepository.count()).thenReturn(7L);
+        when(usuarioRepository.existsByEmail(anyString())).thenReturn(false);
+        when(passwordEncoder.encode(anyString())).thenReturn("hashed_pass");
+
+        conCuatro.run();
+
+        org.mockito.ArgumentCaptor<Usuario> captor = org.mockito.ArgumentCaptor.forClass(Usuario.class);
+        verify(usuarioRepository, times(4)).save(captor.capture());
+        org.assertj.core.api.Assertions.assertThat(captor.getAllValues())
+            .extracting(Usuario::getEmail)
+            .containsExactly("cliente.fijo@aragon.unam.mx", "admin.fijo@aragon.unam.mx",
+                    "cliente2.fijo@aragon.unam.mx", "admin2.fijo@aragon.unam.mx");
+        org.assertj.core.api.Assertions.assertThat(captor.getAllValues()).allMatch(Usuario::isVerificado);
+        verify(passwordEncoder).encode("clave-cliente2-prueba");
+        verify(passwordEncoder).encode("clave-admin2-prueba");
+    }
+
+    @Test
     void run_DatosExistentes_NoDuplicaRegistros() {
         when(numeroEmpleadoRepository.count()).thenReturn(5L);
         when(usuarioRepository.existsByEmail(anyString())).thenReturn(true);

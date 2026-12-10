@@ -1,0 +1,2903 @@
+{
+  "info": {
+    "name": "Pruebas completas - Sistema de Tickets FES Aragón",
+    "description": "Recorrido completo de la API contra el entorno de Docker con el perfil \"pruebas\" (docker-compose.pruebas.yml). Usa el environment \"pruebas\": las contraseñas y el código de verificación se toman de .env.pruebas al correrla con `npm test` (carpeta postman); en el repositorio quedan vacías. Cada ejecución crea usuarios, tickets y guids nuevos, así que se puede correr varias veces seguidas sin reiniciar la base. En Postman, usa la carpeta postman como directorio de trabajo para los archivos.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Variables de la ejecución: fecha de la falla (en el pasado) e identificador para los textos",
+          "if (!pm.collectionVariables.get('ejecucion')) {",
+          "    pm.collectionVariables.set('ejecucion', String(Date.now()));",
+          "}",
+          "pm.collectionVariables.set('desdeCuando', new Date(Date.now() - 2 * 3600 * 1000).toISOString().slice(0, 19));",
+          "",
+          "// Spring Security valida el token CSRF de la cookie XSRF-TOKEN en la cabecera X-XSRF-TOKEN",
+          "if (pm.request.headers.has('X-Omitir-Csrf')) {",
+          "    pm.request.headers.remove('X-Omitir-Csrf');",
+          "    pm.request.headers.remove('X-XSRF-TOKEN');",
+          "} else if (pm.request.method !== 'GET') {",
+          "    const token = pm.collectionVariables.get('xsrf');",
+          "    if (token) {",
+          "        pm.request.headers.upsert({ key: 'X-XSRF-TOKEN', value: token });",
+          "    }",
+          "}"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Copia el token de la cookie XSRF-TOKEN que entrega el servidor (cambia al iniciar o cerrar sesión)",
+          "pm.response.headers.each(h => {",
+          "    if (h.key.toLowerCase() === 'set-cookie' && h.value.startsWith('XSRF-TOKEN=')) {",
+          "        const valor = h.value.split(';')[0].substring('XSRF-TOKEN='.length);",
+          "        pm.collectionVariables.set('xsrf', decodeURIComponent(valor));",
+          "    }",
+          "});",
+          "pm.test('Responde en menos de 5 segundos', () => pm.expect(pm.response.responseTime).to.be.below(5000));"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "xsrf",
+      "value": ""
+    },
+    {
+      "key": "ejecucion",
+      "value": ""
+    },
+    {
+      "key": "desdeCuando",
+      "value": ""
+    },
+    {
+      "key": "clienteId",
+      "value": ""
+    },
+    {
+      "key": "cliente2Id",
+      "value": ""
+    },
+    {
+      "key": "adminId",
+      "value": ""
+    },
+    {
+      "key": "admin2Id",
+      "value": ""
+    },
+    {
+      "key": "nuevoEmail",
+      "value": ""
+    },
+    {
+      "key": "nuevoPassword",
+      "value": ""
+    },
+    {
+      "key": "nuevoClienteId",
+      "value": ""
+    },
+    {
+      "key": "ticketNuevoClienteId",
+      "value": ""
+    },
+    {
+      "key": "ticketId",
+      "value": ""
+    },
+    {
+      "key": "folio",
+      "value": ""
+    },
+    {
+      "key": "cicloAdminAsignadoEmail",
+      "value": ""
+    },
+    {
+      "key": "cicloAdminAsignadoPassword",
+      "value": ""
+    },
+    {
+      "key": "cicloAdminOtroEmail",
+      "value": ""
+    },
+    {
+      "key": "cicloAdminOtroPassword",
+      "value": ""
+    },
+    {
+      "key": "ticketPermisosId",
+      "value": ""
+    },
+    {
+      "key": "permAdminAsignadoEmail",
+      "value": ""
+    },
+    {
+      "key": "permAdminAsignadoPassword",
+      "value": ""
+    },
+    {
+      "key": "permAdminOtroEmail",
+      "value": ""
+    },
+    {
+      "key": "permAdminOtroPassword",
+      "value": ""
+    },
+    {
+      "key": "adjuntoId",
+      "value": ""
+    },
+    {
+      "key": "notificacionAjenaId",
+      "value": ""
+    },
+    {
+      "key": "conteoInicial",
+      "value": ""
+    },
+    {
+      "key": "notificacionId",
+      "value": ""
+    },
+    {
+      "key": "mensajeRecuperacion",
+      "value": ""
+    },
+    {
+      "key": "codigoIncorrecto",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "01 Autenticación",
+      "description": "Login correcto e incorrecto, logout, 401 sin sesión, 403 por rol y 403 sin CSRF.",
+      "item": [
+        {
+          "name": "Obtener token CSRF",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/login"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Código 200', () => pm.response.to.have.status(200));",
+                  "pm.test('El servidor entrega la cookie XSRF-TOKEN', () => pm.expect(pm.collectionVariables.get('xsrf')).to.not.be.empty);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "401 sin sesión",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/notificaciones/no-leidas/conteo"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Código 401', () => pm.response.to.have.status(401));",
+                  "const cuerpo = pm.response.json();",
+                  "pm.test('ErrorDto con status 401', () => {",
+                  "    pm.expect(cuerpo.status).to.eql(401);",
+                  "    pm.expect(cuerpo.mensaje).to.be.a('string').and.not.empty;",
+                  "    pm.expect(cuerpo.fechaHora).to.exist;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login incorrecto",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/login",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "username",
+                  "value": "{{emailCliente}}",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "incorrecta-{{$timestamp}}",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Código 401', () => pm.response.to.have.status(401));",
+                  "const cuerpo = pm.response.json();",
+                  "pm.test('ErrorDto con status 401', () => {",
+                  "    pm.expect(cuerpo.status).to.eql(401);",
+                  "    pm.expect(cuerpo.mensaje).to.be.a('string').and.not.empty;",
+                  "    pm.expect(cuerpo.fechaHora).to.exist;",
+                  "});",
+                  "pm.test('Mensaje esperado', () => pm.expect(cuerpo.mensaje).to.eql(\"Correo o contraseña incorrectos\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login cliente2",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/login",
+            "description": "Inicio de sesión con sesión de servidor. El cuerpo no se muestra en el reporte.",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "username",
+                  "value": "{{emailCliente2}}",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "{{passwordCliente2}}",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Código 200', () => pm.response.to.have.status(200));",
+                  "const cuerpo = pm.response.json();",
+                  "pm.test('Inicio de sesión exitoso', () => {",
+                  "    pm.expect(cuerpo.mensaje).to.eql('Inicio de sesión exitoso');",
+                  "    pm.expect(cuerpo.id).to.be.a('number').and.above(0);",
+                  "});",
+                  "pm.collectionVariables.set('cliente2Id', cuerpo.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login admin2",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/login",
+            "description": "Inicio de sesión con sesión de servidor. El cuerpo no se muestra en el reporte.",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "username",
+                  "value": "{{emailAdmin2}}",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "{{passwordAdmin2}}",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Código 200', () => pm.response.to.have.status(200));",
+                  "const cuerpo = pm.response.json();",
+                  "pm.test('Inicio de sesión exitoso', () => {",
+                  "    pm.expect(cuerpo.mensaje).to.eql('Inicio de sesión exitoso');",
+                  "    pm.expect(cuerpo.id).to.be.a('number').and.above(0);",
+                  "});",
+                  "pm.collectionVariables.set('admin2Id', cuerpo.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login admin",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/login",
+            "description": "Inicio de sesión con sesión de servidor. El cuerpo no se muestra en el reporte.",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "username",
+                  "value": "{{emailAdmin}}",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "{{passwordAdmin}}",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Código 200', () => pm.response.to.have.status(200));",
+                  "const cuerpo = pm.response.json();",
+                  "pm.test('Inicio de sesión exitoso', () => {",
+                  "    pm.expect(cuerpo.mensaje).to.eql('Inicio de sesión exitoso');",
+                  "    pm.expect(cuerpo.id).to.be.a('number').and.above(0);",
+                  "});",
+                  "pm.collectionVariables.set('adminId', cuerpo.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login cliente",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/login",
+            "description": "Inicio de sesión con sesión de servidor. El cuerpo no se muestra en el reporte.",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "username",
+                  "value": "{{emailCliente}}",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "{{passwordCliente}}",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Código 200', () => pm.response.to.have.status(200));",
+                  "const cuerpo = pm.response.json();",
+                  "pm.test('Inicio de sesión exitoso', () => {",
+                  "    pm.expect(cuerpo.mensaje).to.eql('Inicio de sesión exitoso');",
+                  "    pm.expect(cuerpo.id).to.be.a('number').and.above(0);",
+                  "});",
+                  "pm.collectionVariables.set('clienteId', cuerpo.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "403 por rol (cliente pide métricas de admin)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/tickets/metricas/estados"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Código 403', () => pm.response.to.have.status(403));",
+                  "const cuerpo = pm.response.json();",
+                  "pm.test('ErrorDto con status 403', () => {",
+                  "    pm.expect(cuerpo.status).to.eql(403);",
+                  "    pm.expect(cuerpo.mensaje).to.be.a('string').and.not.empty;",
+                  "    pm.expect(cuerpo.fechaHora).to.exist;",
+                  "});",
+                  "pm.test('Mensaje esperado', () => pm.expect(cuerpo.mensaje).to.eql(\"No tienes permiso para acceder a este recurso\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "403 sin CSRF",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "X-Omitir-Csrf",
+                "value": "1"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/notificaciones/leer-todas"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Código 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Rechazado por falta de token CSRF', () => pm.expect(pm.response.json().status).to.eql(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/logout"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Código 200', () => pm.response.to.have.status(200));",
+                  "const cuerpo = pm.response.json();",
+                  "pm.test('Sesión cerrada del cliente', () => {",
+                  "    pm.expect(cuerpo.mensaje).to.eql('Sesión cerrada correctamente');",
+                  "    pm.expect(cuerpo.id).to.eql(Number(pm.collectionVariables.get('clienteId')));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "401 después del logout",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/notificaciones/no-leidas/conteo"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Código 401', () => pm.response.to.have.status(401));",
+                  "const cuerpo = pm.response.json();",
+                  "pm.test('ErrorDto con status 401', () => {",
+                  "    pm.expect(cuerpo.status).to.eql(401);",
+                  "    pm.expect(cuerpo.mensaje).to.be.a('string').and.not.empty;",
+                  "    pm.expect(cuerpo.fechaHora).to.exist;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02 Registro y verificación",
+      "description": "Cliente nuevo con correo único: no puede crear tickets hasta verificar su correo con el código de pruebas.",
+      "item": [
+        {
+          "name": "Registrar cliente nuevo",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/usuarios",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Cliente Newman\",\n  \"email\": \"{{nuevoEmail}}\",\n  \"password\": \"{{nuevoPassword}}\",\n  \"telefono\": \"5500000000\",\n  \"rol\": \"CLIENTE\",\n  \"guid\": \"{{$guid}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Correo y contraseña únicos por ejecución (la contraseña nunca se guarda en el repositorio)",
+                  "pm.collectionVariables.set('nuevoEmail', `cliente.newman.${Date.now()}@aragon.unam.mx`);",
+                  "pm.collectionVariables.set('nuevoPassword', 'Nw' + Math.random().toString(36).slice(2, 12) + '7');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Código 201', () => pm.response.to.have.status(201));",
+                  "const cuerpo = pm.response.json();",
+                  "pm.test('Usuario creado', () => {",
+                  "    pm.expect(cuerpo.id).to.be.a('number').and.above(0);",
+                  "    pm.expect(cuerpo.mensaje).to.eql('Usuario registrado con éxito');",
+                  "});",
+                  "pm.collectionVariables.set('nuevoClienteId', cuerpo.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login cliente nuevo",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/login",
+            "description": "Inicio de sesión con sesión de servidor. El cuerpo no se muestra en el reporte.",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "username",
+                  "value": "{{nuevoEmail}}",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "{{nuevoPassword}}",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Código 200', () => pm.response.to.have.status(200));",
+                  "const cuerpo = pm.response.json();",
+                  "pm.test('Inicio de sesión exitoso', () => {",
+                  "    pm.expect(cuerpo.mensaje).to.eql('Inicio de sesión exitoso');",
+                  "    pm.expect(cuerpo.id).to.be.a('number').and.above(0);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Crear ticket sin verificar (rechazado)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/tickets",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"categoriaId\": 1,\n  \"prioridadId\": 3,\n  \"descripcion\": \"Sin conexión en el laboratorio L4 desde la mañana (prueba Newman {{ejecucion}})\",\n  \"desdeCuando\": \"{{desdeCuando}}\",\n  \"areaAfectada\": \"Laboratorio L4\",\n  \"servicioImpactado\": \"Internet\",\n  \"medioTransmision\": \"Cableado UTP Cat 6\",\n  \"guid\": \"{{$guid}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Código 403', () => pm.response.to.have.status(403));",
+                  "const cuerpo = pm.response.json();",
+                  "pm.test('ErrorDto con status 403', () => {",
+                  "    pm.expect(cuerpo.status).to.eql(403);",
+                  "    pm.expect(cuerpo.mensaje).to.be.a('string').and.not.empty;",
+                  "    pm.expect(cuerpo.fechaHora).to.exist;",
+                  "});",
+                  "pm.test('Mensaje esperado', () => pm.expect(cuerpo.mensaje).to.eql(\"Debes verificar tu correo electrónico antes de levantar un ticket.\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Verificar correo con el código de pruebas",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/usuarios/verificar-correo",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{nuevoEmail}}\",\n  \"codigo\": \"{{codigoVerificacion}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Código 200', () => pm.response.to.have.status(200));",
+                  "const cuerpo = pm.response.json();",
+                  "pm.test('Correo verificado', () => {",
+                  "    pm.expect(cuerpo.id).to.eql(Number(pm.collectionVariables.get('nuevoClienteId')));",
+                  "    pm.expect(cuerpo.mensaje).to.eql('Correo verificado correctamente. Ya puedes iniciar sesión y crear tickets.');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Crear ticket ya verificado",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/tickets",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"categoriaId\": 1,\n  \"prioridadId\": 3,\n  \"descripcion\": \"Sin conexión en el laboratorio L4 desde la mañana (prueba Newman {{ejecucion}})\",\n  \"desdeCuando\": \"{{desdeCuando}}\",\n  \"areaAfectada\": \"Laboratorio L4\",\n  \"servicioImpactado\": \"Internet\",\n  \"medioTransmision\": \"Cableado UTP Cat 6\",\n  \"guid\": \"{{$guid}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Código 201', () => pm.response.to.have.status(201));",
+                  "const cuerpo = pm.response.json();",
+                  "pm.test('Devuelve id y folio', () => {",
+                  "    pm.expect(cuerpo.id).to.be.a('number').and.above(0);",
+                  "    pm.expect(cuerpo.mensaje).to.match(/^Ticket FESA-\\d{4}-[0-9A-Z]+ creado$/);",
+                  "});",
+                  "pm.collectionVariables.set('ticketNuevoClienteId', cuerpo.id);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03 Ciclo de vida completo",
+      "description": "Con cliente.fijo y el administrador asignado al azar: todo el ciclo hasta Cerrado, encuesta e historial.",
+      "item": [
+        {
+          "name": "Login cliente",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/login",
+            "description": "Inicio de sesión con sesión de servidor. El cuerpo no se muestra en el reporte.",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "username",
+                  "value": "{{emailCliente}}",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "{{passwordCliente}}",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Código 200', () => pm.response.to.have.status(200));",
+                  "const cuerpo = pm.response.json();",
+                  "pm.test('Inicio de sesión exitoso', () => {",
+                  "    pm.expect(cuerpo.mensaje).to.eql('Inicio de sesión exitoso');",
+                  "    pm.expect(cuerpo.id).to.be.a('number').and.above(0);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Crear ticket",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/tickets",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"categoriaId\": 1,\n  \"prioridadId\": 3,\n  \"descripcion\": \"Sin conexión en el laboratorio L4 desde la mañana (prueba Newman {{ejecucion}})\",\n  \"desdeCuando\": \"{{desdeCuando}}\",\n  \"areaAfectada\": \"Laboratorio L4\",\n  \"servicioImpactado\": \"Internet\",\n  \"medioTransmision\": \"Cableado UTP Cat 6\",\n  \"guid\": \"{{$guid}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Código 201', () => pm.response.to.have.status(201));",
+                  "const cuerpo = pm.response.json();",
+                  "pm.test('Devuelve id y folio', () => {",
+                  "    pm.expect(cuerpo.id).to.be.a('number').and.above(0);",
+                  "    pm.expect(cuerpo.mensaje).to.match(/^Ticket FESA-\\d{4}-[0-9A-Z]+ creado$/);",
+                  "});",
+                  "pm.collectionVariables.set('ticketId', cuerpo.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Leer ticket y administrador asignado",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/tickets/{{ticketId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Código 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Ticket recién creado en Abierto', () => {",
+                  "    pm.expect(pm.response.json().estadoNombre).to.eql('Abierto');",
+                  "    pm.expect(pm.response.json().id).to.eql(Number(pm.collectionVariables.get('ticketId')));",
+                  "});",
+                  "pm.collectionVariables.set('folio', pm.response.json().folio);",
+                  "const ticket = pm.response.json();",
+                  "const admins = [",
+                  "    { id: Number(pm.collectionVariables.get('adminId')), email: pm.environment.get('emailAdmin'), password: pm.environment.get('passwordAdmin') },",
+                  "    { id: Number(pm.collectionVariables.get('admin2Id')), email: pm.environment.get('emailAdmin2'), password: pm.environment.get('passwordAdmin2') }",
+                  "];",
+                  "const asignado = admins.find(a => a.id === ticket.administradorAsignadoId);",
+                  "const otro = admins.find(a => a.id !== ticket.administradorAsignadoId);",
+                  "pm.test('El ticket tiene asignado a uno de los administradores fijos', () => {",
+                  "    pm.expect(ticket.administradorAsignadoId, 'administradorAsignadoId').to.be.a('number');",
+                  "    pm.expect(asignado, 'admin asignado').to.exist;",
+                  "});",
+                  "pm.collectionVariables.set('cicloAdminAsignadoEmail', asignado.email);",
+                  "pm.collectionVariables.set('cicloAdminAsignadoPassword', asignado.password);",
+                  "pm.collectionVariables.set('cicloAdminOtroEmail', otro.email);",
+                  "pm.collectionVariables.set('cicloAdminOtroPassword', otro.password);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login admin asignado",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/login",
+            "description": "Inicio de sesión con sesión de servidor. El cuerpo no se muestra en el reporte.",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "username",
+                  "value": "{{cicloAdminAsignadoEmail}}",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "{{cicloAdminAsignadoPassword}}",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Código 200', () => pm.response.to.have.status(200));",
+                  "const cuerpo = pm.response.json();",
+                  "pm.test('Inicio de sesión exitoso', () => {",
+                  "    pm.expect(cuerpo.mensaje).to.eql('Inicio de sesión exitoso');",
+                  "    pm.expect(cuerpo.id).to.be.a('number').and.above(0);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Abierto → Registrado",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/tickets/{{ticketId}}/estado",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nuevoEstado\": \"Registrado\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Código 200', () => pm.response.to.have.status(200));",
+                  "const ticket = pm.response.json();",
+                  "pm.test('El ticket queda en Registrado', () => pm.expect(ticket.estadoNombre).to.eql('Registrado'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Registrado → En proceso",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/tickets/{{ticketId}}/estado",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nuevoEstado\": \"En proceso\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Código 200', () => pm.response.to.have.status(200));",
+                  "const ticket = pm.response.json();",
+                  "pm.test('El ticket queda en En proceso', () => pm.expect(ticket.estadoNombre).to.eql('En proceso'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "En proceso → En pausa (con motivo)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/tickets/{{ticketId}}/estado",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nuevoEstado\": \"En pausa\",\n  \"motivo\": \"Esperando el reemplazo del transceptor SFP\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Código 200', () => pm.response.to.have.status(200));",
+                  "const ticket = pm.response.json();",
+                  "pm.test('El ticket queda en En pausa', () => pm.expect(ticket.estadoNombre).to.eql('En pausa'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "En pausa → En proceso",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/tickets/{{ticketId}}/estado",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nuevoEstado\": \"En proceso\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Código 200', () => pm.response.to.have.status(200));",
+                  "const ticket = pm.response.json();",
+                  "pm.test('El ticket queda en En proceso', () => pm.expect(ticket.estadoNombre).to.eql('En proceso'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "En proceso → Resuelto (causa raíz, acciones y pruebas)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/tickets/{{ticketId}}/estado",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nuevoEstado\": \"Resuelto\",\n  \"causaRaiz\": \"Puerto del switch dañado\",\n  \"accionesCorrectivas\": \"Cambio al puerto 24 y reemplazo del cable\",\n  \"pruebasPosteriores\": \"Ping estable 0% de pérdida\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Código 200', () => pm.response.to.have.status(200));",
+                  "const ticket = pm.response.json();",
+                  "pm.test('Resuelto con la documentación técnica', () => {",
+                  "    pm.expect(ticket.estadoNombre).to.eql('Resuelto');",
+                  "    pm.expect(ticket.causaRaiz).to.eql('Puerto del switch dañado');",
+                  "    pm.expect(ticket.accionesCorrectivas).to.eql('Cambio al puerto 24 y reemplazo del cable');",
+                  "    pm.expect(ticket.pruebasPosteriores).to.eql('Ping estable 0% de pérdida');",
+                  "    pm.expect(ticket.duracionAtencionMinutos).to.be.a('number');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login cliente (revisa la solución)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/login",
+            "description": "Inicio de sesión con sesión de servidor. El cuerpo no se muestra en el reporte.",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "username",
+                  "value": "{{emailCliente}}",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "{{passwordCliente}}",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Código 200', () => pm.response.to.have.status(200));",
+                  "const cuerpo = pm.response.json();",
+                  "pm.test('Inicio de sesión exitoso', () => {",
+                  "    pm.expect(cuerpo.mensaje).to.eql('Inicio de sesión exitoso');",
+                  "    pm.expect(cuerpo.id).to.be.a('number').and.above(0);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cliente rechaza la solución",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/tickets/{{ticketId}}/rechazar-solucion",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"motivo\": \"Persiste la pérdida de paquetes por la tarde\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Código 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Regresa a En proceso', () => pm.expect(pm.response.json().estadoNombre).to.eql('En proceso'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login admin asignado (segunda atención)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/login",
+            "description": "Inicio de sesión con sesión de servidor. El cuerpo no se muestra en el reporte.",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "username",
+                  "value": "{{cicloAdminAsignadoEmail}}",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "{{cicloAdminAsignadoPassword}}",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Código 200', () => pm.response.to.have.status(200));",
+                  "const cuerpo = pm.response.json();",
+                  "pm.test('Inicio de sesión exitoso', () => {",
+                  "    pm.expect(cuerpo.mensaje).to.eql('Inicio de sesión exitoso');",
+                  "    pm.expect(cuerpo.id).to.be.a('number').and.above(0);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "En proceso → Resuelto (segunda vez)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/tickets/{{ticketId}}/estado",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nuevoEstado\": \"Resuelto\",\n  \"causaRaiz\": \"Interferencia en el enlace inalámbrico\",\n  \"accionesCorrectivas\": \"Cambio de canal del AP\",\n  \"pruebasPosteriores\": \"Prueba de 2 horas sin pérdida\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Código 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Resuelto otra vez', () => pm.expect(pm.response.json().estadoNombre).to.eql('Resuelto'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login cliente (acepta)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/login",
+            "description": "Inicio de sesión con sesión de servidor. El cuerpo no se muestra en el reporte.",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "username",
+                  "value": "{{emailCliente}}",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "{{passwordCliente}}",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Código 200', () => pm.response.to.have.status(200));",
+                  "const cuerpo = pm.response.json();",
+                  "pm.test('Inicio de sesión exitoso', () => {",
+                  "    pm.expect(cuerpo.mensaje).to.eql('Inicio de sesión exitoso');",
+                  "    pm.expect(cuerpo.id).to.be.a('number').and.above(0);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cliente acepta → Cerrado (lecciones aprendidas)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/tickets/{{ticketId}}/aceptar-solucion",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"leccionesAprendidas\": \"Revisar la interferencia antes de cambiar hardware\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Código 200', () => pm.response.to.have.status(200));",
+                  "const ticket = pm.response.json();",
+                  "pm.test('Cerrado con lecciones y encuesta habilitada', () => {",
+                  "    pm.expect(ticket.estadoNombre).to.eql('Cerrado');",
+                  "    pm.expect(ticket.leccionesAprendidas).to.eql('Revisar la interferencia antes de cambiar hardware');",
+                  "    pm.expect(ticket.encuestaHabilitada).to.eql(true);",
+                  "    pm.expect(ticket.fechaCierre).to.exist;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Responder encuesta",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/tickets/{{ticketId}}/encuesta",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"estrellas\": 5,\n  \"comentario\": \"Excelente atención 👍\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Código 201', () => pm.response.to.have.status(201));",
+                  "const encuesta = pm.response.json();",
+                  "pm.test('Encuesta registrada', () => {",
+                  "    pm.expect(encuesta.estrellas).to.eql(5);",
+                  "    pm.expect(encuesta.ticketId).to.eql(Number(pm.collectionVariables.get('ticketId')));",
+                  "    pm.expect(encuesta.comentario).to.eql('Excelente atención 👍');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Historial completo",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/tickets/{{ticketId}}/historial"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Código 200', () => pm.response.to.have.status(200));",
+                  "const historial = pm.response.json();",
+                  "pm.test('Historial con todas las transiciones en orden', () => {",
+                  "    pm.expect(historial.map(h => h.estadoNuevo)).to.eql([",
+                  "        'Abierto', 'Registrado', 'En proceso', 'En pausa', 'En proceso',",
+                  "        'Resuelto', 'En proceso', 'Resuelto', 'Cerrado'",
+                  "    ]);",
+                  "});",
+                  "pm.test('La pausa y el rechazo guardan su motivo', () => {",
+                  "    pm.expect(historial[3].motivo).to.eql('Esperando el reemplazo del transceptor SFP');",
+                  "    pm.expect(historial[6].motivo).to.include('Persiste la pérdida de paquetes');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "04 Permisos",
+      "description": "Admin no asignado, cliente ajeno y cliente que lista usuarios.",
+      "item": [
+        {
+          "name": "Login cliente",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/login",
+            "description": "Inicio de sesión con sesión de servidor. El cuerpo no se muestra en el reporte.",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "username",
+                  "value": "{{emailCliente}}",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "{{passwordCliente}}",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Código 200', () => pm.response.to.have.status(200));",
+                  "const cuerpo = pm.response.json();",
+                  "pm.test('Inicio de sesión exitoso', () => {",
+                  "    pm.expect(cuerpo.mensaje).to.eql('Inicio de sesión exitoso');",
+                  "    pm.expect(cuerpo.id).to.be.a('number').and.above(0);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Crear ticket para permisos",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/tickets",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"categoriaId\": 1,\n  \"prioridadId\": 3,\n  \"descripcion\": \"Sin conexión en el laboratorio L4 desde la mañana (prueba Newman {{ejecucion}})\",\n  \"desdeCuando\": \"{{desdeCuando}}\",\n  \"areaAfectada\": \"Laboratorio L4\",\n  \"servicioImpactado\": \"Internet\",\n  \"medioTransmision\": \"Cableado UTP Cat 6\",\n  \"guid\": \"{{$guid}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Código 201', () => pm.response.to.have.status(201));",
+                  "const cuerpo = pm.response.json();",
+                  "pm.test('Devuelve id y folio', () => {",
+                  "    pm.expect(cuerpo.id).to.be.a('number').and.above(0);",
+                  "    pm.expect(cuerpo.mensaje).to.match(/^Ticket FESA-\\d{4}-[0-9A-Z]+ creado$/);",
+                  "});",
+                  "pm.collectionVariables.set('ticketPermisosId', cuerpo.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Leer administrador asignado",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/tickets/{{ticketPermisosId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Código 200', () => pm.response.to.have.status(200));",
+                  "const ticket = pm.response.json();",
+                  "const admins = [",
+                  "    { id: Number(pm.collectionVariables.get('adminId')), email: pm.environment.get('emailAdmin'), password: pm.environment.get('passwordAdmin') },",
+                  "    { id: Number(pm.collectionVariables.get('admin2Id')), email: pm.environment.get('emailAdmin2'), password: pm.environment.get('passwordAdmin2') }",
+                  "];",
+                  "const asignado = admins.find(a => a.id === ticket.administradorAsignadoId);",
+                  "const otro = admins.find(a => a.id !== ticket.administradorAsignadoId);",
+                  "pm.test('El ticket tiene asignado a uno de los administradores fijos', () => {",
+                  "    pm.expect(ticket.administradorAsignadoId, 'administradorAsignadoId').to.be.a('number');",
+                  "    pm.expect(asignado, 'admin asignado').to.exist;",
+                  "});",
+                  "pm.collectionVariables.set('permAdminAsignadoEmail', asignado.email);",
+                  "pm.collectionVariables.set('permAdminAsignadoPassword', asignado.password);",
+                  "pm.collectionVariables.set('permAdminOtroEmail', otro.email);",
+                  "pm.collectionVariables.set('permAdminOtroPassword', otro.password);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login admin NO asignado",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/login",
+            "description": "Inicio de sesión con sesión de servidor. El cuerpo no se muestra en el reporte.",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "username",
+                  "value": "{{permAdminOtroEmail}}",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "{{permAdminOtroPassword}}",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Código 200', () => pm.response.to.have.status(200));",
+                  "const cuerpo = pm.response.json();",
+                  "pm.test('Inicio de sesión exitoso', () => {",
+                  "    pm.expect(cuerpo.mensaje).to.eql('Inicio de sesión exitoso');",
+                  "    pm.expect(cuerpo.id).to.be.a('number').and.above(0);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin no asignado puede ver el ticket",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/tickets/{{ticketPermisosId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Código 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Lo ve en Abierto', () => pm.expect(pm.response.json().estadoNombre).to.eql('Abierto'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin no asignado cambia el estado (403)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/tickets/{{ticketPermisosId}}/estado",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nuevoEstado\": \"Registrado\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Código 403', () => pm.response.to.have.status(403));",
+                  "const cuerpo = pm.response.json();",
+                  "pm.test('ErrorDto con status 403', () => {",
+                  "    pm.expect(cuerpo.status).to.eql(403);",
+                  "    pm.expect(cuerpo.mensaje).to.be.a('string').and.not.empty;",
+                  "    pm.expect(cuerpo.fechaHora).to.exist;",
+                  "});",
+                  "pm.test('Mensaje contiene el motivo', () => pm.expect(cuerpo.mensaje).to.include(\"Solo el administrador asignado\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login cliente2",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/login",
+            "description": "Inicio de sesión con sesión de servidor. El cuerpo no se muestra en el reporte.",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "username",
+                  "value": "{{emailCliente2}}",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "{{passwordCliente2}}",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Código 200', () => pm.response.to.have.status(200));",
+                  "const cuerpo = pm.response.json();",
+                  "pm.test('Inicio de sesión exitoso', () => {",
+                  "    pm.expect(cuerpo.mensaje).to.eql('Inicio de sesión exitoso');",
+                  "    pm.expect(cuerpo.id).to.be.a('number').and.above(0);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "cliente2 ve el ticket de cliente.fijo (403)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/tickets/{{ticketPermisosId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Código 403', () => pm.response.to.have.status(403));",
+                  "const cuerpo = pm.response.json();",
+                  "pm.test('ErrorDto con status 403', () => {",
+                  "    pm.expect(cuerpo.status).to.eql(403);",
+                  "    pm.expect(cuerpo.mensaje).to.be.a('string').and.not.empty;",
+                  "    pm.expect(cuerpo.fechaHora).to.exist;",
+                  "});",
+                  "pm.test('Mensaje esperado', () => pm.expect(cuerpo.mensaje).to.eql(\"No tienes permiso para ver este ticket\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cliente lista usuarios (403)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/usuarios"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Código 403', () => pm.response.to.have.status(403));",
+                  "const cuerpo = pm.response.json();",
+                  "pm.test('ErrorDto con status 403', () => {",
+                  "    pm.expect(cuerpo.status).to.eql(403);",
+                  "    pm.expect(cuerpo.mensaje).to.be.a('string').and.not.empty;",
+                  "    pm.expect(cuerpo.fechaHora).to.exist;",
+                  "});",
+                  "pm.test('Mensaje esperado', () => pm.expect(cuerpo.mensaje).to.eql(\"No tienes permiso para acceder a este recurso\"));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "05 Comentarios y adjuntos",
+      "description": "Emojis, foto con comentario, adjunto válido, tipo no permitido, más de 5 MB y descarga ajena. Los archivos están en postman/archivos.",
+      "item": [
+        {
+          "name": "Login cliente",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/login",
+            "description": "Inicio de sesión con sesión de servidor. El cuerpo no se muestra en el reporte.",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "username",
+                  "value": "{{emailCliente}}",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "{{passwordCliente}}",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Código 200', () => pm.response.to.have.status(200));",
+                  "const cuerpo = pm.response.json();",
+                  "pm.test('Inicio de sesión exitoso', () => {",
+                  "    pm.expect(cuerpo.mensaje).to.eql('Inicio de sesión exitoso');",
+                  "    pm.expect(cuerpo.id).to.be.a('number').and.above(0);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Comentario con emojis",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/tickets/{{ticketPermisosId}}/comentarios",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"texto\": \"Sigue sin enlace 😢 ya reinicié el router 🔌✅ 👍🏽 familia 👨‍👩‍👧 🇲🇽\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Código 201', () => pm.response.to.have.status(201));",
+                  "const comentario = pm.response.json();",
+                  "pm.test('El texto con emojis se guarda igual', () => pm.expect(comentario.texto).to.eql(\"Sigue sin enlace 😢 ya reinicié el router 🔌✅ 👍🏽 familia 👨‍👩‍👧 🇲🇽\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Comentario con imagen",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/tickets/{{ticketPermisosId}}/comentarios",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "texto",
+                  "value": "Así se ve el switch 📷",
+                  "type": "text"
+                },
+                {
+                  "key": "archivo",
+                  "type": "file",
+                  "src": "archivos/foto-camara.jpg",
+                  "contentType": "image/jpeg"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Código 201', () => pm.response.to.have.status(201));",
+                  "const comentario = pm.response.json();",
+                  "pm.test('Comentario con foto JPEG', () => {",
+                  "    pm.expect(comentario.texto).to.eql('Así se ve el switch 📷');",
+                  "    pm.expect(comentario.adjunto.tipo).to.eql('image/jpeg');",
+                  "    pm.expect(comentario.adjunto.esImagen).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Adjunto válido (PDF)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/tickets/{{ticketPermisosId}}/adjuntos",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "archivo",
+                  "type": "file",
+                  "src": "archivos/reporte-ping.pdf",
+                  "contentType": "application/pdf"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Código 201', () => pm.response.to.have.status(201));",
+                  "const adjunto = pm.response.json();",
+                  "pm.test('PDF guardado', () => {",
+                  "    pm.expect(adjunto.id).to.be.a('number');",
+                  "    pm.expect(adjunto.tipo).to.eql('application/pdf');",
+                  "    pm.expect(adjunto.nombre).to.eql('reporte-ping.pdf');",
+                  "});",
+                  "pm.collectionVariables.set('adjuntoId', adjunto.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Descarga del dueño",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/adjuntos/{{adjuntoId}}/descargar"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Código 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Descarga el PDF', () => {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/pdf');",
+                  "    pm.expect(pm.response.headers.get('Content-Disposition')).to.include('reporte-ping.pdf');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Tipo no permitido (400)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/tickets/{{ticketPermisosId}}/adjuntos",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "archivo",
+                  "type": "file",
+                  "src": "archivos/instalador.exe",
+                  "contentType": "application/x-msdownload"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Código 400', () => pm.response.to.have.status(400));",
+                  "const cuerpo = pm.response.json();",
+                  "pm.test('ErrorDto con status 400', () => {",
+                  "    pm.expect(cuerpo.status).to.eql(400);",
+                  "    pm.expect(cuerpo.mensaje).to.be.a('string').and.not.empty;",
+                  "    pm.expect(cuerpo.fechaHora).to.exist;",
+                  "});",
+                  "pm.test('Mensaje contiene el motivo', () => pm.expect(cuerpo.mensaje).to.include(\"Tipo de archivo no permitido\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Más de 5 MB (400)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/tickets/{{ticketPermisosId}}/adjuntos",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "archivo",
+                  "type": "file",
+                  "src": "archivos/excede-5mb.jpg",
+                  "contentType": "image/jpeg"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Código 400', () => pm.response.to.have.status(400));",
+                  "const cuerpo = pm.response.json();",
+                  "pm.test('ErrorDto con status 400', () => {",
+                  "    pm.expect(cuerpo.status).to.eql(400);",
+                  "    pm.expect(cuerpo.mensaje).to.be.a('string').and.not.empty;",
+                  "    pm.expect(cuerpo.fechaHora).to.exist;",
+                  "});",
+                  "pm.test('Mensaje esperado', () => pm.expect(cuerpo.mensaje).to.eql(\"El archivo excede el tamaño máximo permitido de 5 MB.\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login cliente2",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/login",
+            "description": "Inicio de sesión con sesión de servidor. El cuerpo no se muestra en el reporte.",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "username",
+                  "value": "{{emailCliente2}}",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "{{passwordCliente2}}",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Código 200', () => pm.response.to.have.status(200));",
+                  "const cuerpo = pm.response.json();",
+                  "pm.test('Inicio de sesión exitoso', () => {",
+                  "    pm.expect(cuerpo.mensaje).to.eql('Inicio de sesión exitoso');",
+                  "    pm.expect(cuerpo.id).to.be.a('number').and.above(0);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Descarga ajena (403)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/adjuntos/{{adjuntoId}}/descargar"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Código 403', () => pm.response.to.have.status(403));",
+                  "const cuerpo = pm.response.json();",
+                  "pm.test('ErrorDto con status 403', () => {",
+                  "    pm.expect(cuerpo.status).to.eql(403);",
+                  "    pm.expect(cuerpo.mensaje).to.be.a('string').and.not.empty;",
+                  "    pm.expect(cuerpo.fechaHora).to.exist;",
+                  "});",
+                  "pm.test('Mensaje esperado', () => pm.expect(cuerpo.mensaje).to.eql(\"No tienes permiso para acceder a los archivos de este ticket.\"));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "06 Notificaciones",
+      "description": "Campana del cliente: conteo, listado, marcar una, marcar todas y una notificación ajena.",
+      "item": [
+        {
+          "name": "Login admin asignado",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/login",
+            "description": "Inicio de sesión con sesión de servidor. El cuerpo no se muestra en el reporte.",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "username",
+                  "value": "{{permAdminAsignadoEmail}}",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "{{permAdminAsignadoPassword}}",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Código 200', () => pm.response.to.have.status(200));",
+                  "const cuerpo = pm.response.json();",
+                  "pm.test('Inicio de sesión exitoso', () => {",
+                  "    pm.expect(cuerpo.mensaje).to.eql('Inicio de sesión exitoso');",
+                  "    pm.expect(cuerpo.id).to.be.a('number').and.above(0);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listado del admin (para la prueba de ajena)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/notificaciones?page=0&size=10"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Código 200', () => pm.response.to.have.status(200));",
+                  "const pagina = pm.response.json();",
+                  "pm.test('El admin tiene notificaciones', () => pm.expect(pagina.contenido).to.be.an('array').that.is.not.empty);",
+                  "pm.collectionVariables.set('notificacionAjenaId', pagina.contenido[0].id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login cliente",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/login",
+            "description": "Inicio de sesión con sesión de servidor. El cuerpo no se muestra en el reporte.",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "username",
+                  "value": "{{emailCliente}}",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "{{passwordCliente}}",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Código 200', () => pm.response.to.have.status(200));",
+                  "const cuerpo = pm.response.json();",
+                  "pm.test('Inicio de sesión exitoso', () => {",
+                  "    pm.expect(cuerpo.mensaje).to.eql('Inicio de sesión exitoso');",
+                  "    pm.expect(cuerpo.id).to.be.a('number').and.above(0);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Conteo de no leídas",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/notificaciones/no-leidas/conteo"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Código 200', () => pm.response.to.have.status(200));",
+                  "const conteo = pm.response.json();",
+                  "pm.test('Hay notificaciones sin leer', () => pm.expect(conteo.cantidad).to.be.a('number').and.at.least(1));",
+                  "pm.collectionVariables.set('conteoInicial', conteo.cantidad);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listado (más recientes primero)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/notificaciones?page=0&size=10"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Código 200', () => pm.response.to.have.status(200));",
+                  "const pagina = pm.response.json();",
+                  "pm.test('Página con notificaciones ordenadas por fecha', () => {",
+                  "    pm.expect(pagina.contenido).to.be.an('array').that.is.not.empty;",
+                  "    const fechas = pagina.contenido.map(n => n.fecha);",
+                  "    pm.expect([...fechas].sort().reverse()).to.eql(fechas);",
+                  "    pm.expect(pagina.contenido[0].fechaRelativa).to.be.a('string');",
+                  "});",
+                  "const pendiente = pagina.contenido.find(n => !n.leida);",
+                  "pm.test('Hay una sin leer', () => pm.expect(pendiente).to.exist);",
+                  "pm.collectionVariables.set('notificacionId', pendiente.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Marcar una como leída",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/notificaciones/{{notificacionId}}/leer"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Código 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Queda leída', () => {",
+                  "    pm.expect(pm.response.json().id).to.eql(Number(pm.collectionVariables.get('notificacionId')));",
+                  "    pm.expect(pm.response.json().leida).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Conteo baja en uno",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/notificaciones/no-leidas/conteo"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Código 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Una menos sin leer', () => pm.expect(pm.response.json().cantidad).to.eql(Number(pm.collectionVariables.get('conteoInicial')) - 1));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Marcar todas como leídas",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/notificaciones/leer-todas"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Código 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Marca las restantes', () => pm.expect(pm.response.json().cantidad).to.eql(Number(pm.collectionVariables.get('conteoInicial')) - 1));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Conteo en cero",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/notificaciones/no-leidas/conteo"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Código 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Ninguna sin leer', () => pm.expect(pm.response.json().cantidad).to.eql(0));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Notificación ajena (403)",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/notificaciones/{{notificacionAjenaId}}/leer"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Código 403', () => pm.response.to.have.status(403));",
+                  "const cuerpo = pm.response.json();",
+                  "pm.test('ErrorDto con status 403', () => {",
+                  "    pm.expect(cuerpo.status).to.eql(403);",
+                  "    pm.expect(cuerpo.mensaje).to.be.a('string').and.not.empty;",
+                  "    pm.expect(cuerpo.fechaHora).to.exist;",
+                  "});",
+                  "pm.test('Mensaje esperado', () => pm.expect(cuerpo.mensaje).to.eql(\"No tienes permiso para modificar notificaciones de otro usuario\"));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "07 Recuperación de contraseña",
+      "description": "La respuesta no revela si el correo existe; un código incorrecto se rechaza.",
+      "item": [
+        {
+          "name": "Solicitar código (correo existente)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/usuarios/recuperar-contrasena",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{emailCliente2}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Código 200', () => pm.response.to.have.status(200));",
+                  "const cuerpo = pm.response.json();",
+                  "pm.test('Mensaje genérico', () => {",
+                  "    pm.expect(cuerpo.id).to.eql(0);",
+                  "    pm.expect(cuerpo.mensaje).to.eql(\"Si el correo está registrado, te enviamos un código de 6 dígitos para restablecer tu contraseña. Revisa tu bandeja de entrada y la carpeta de spam.\");",
+                  "});",
+                  "pm.collectionVariables.set('mensajeRecuperacion', cuerpo.mensaje);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Solicitar código (correo inexistente)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/usuarios/recuperar-contrasena",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"no.existe.{{$timestamp}}@aragon.unam.mx\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Código 200', () => pm.response.to.have.status(200));",
+                  "const cuerpo = pm.response.json();",
+                  "pm.test('Mismo mensaje que con un correo existente', () => {",
+                  "    pm.expect(cuerpo.id).to.eql(0);",
+                  "    pm.expect(cuerpo.mensaje).to.eql(pm.collectionVariables.get('mensajeRecuperacion'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Código incorrecto (rechazo)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/usuarios/restablecer-contrasena",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{emailCliente2}}\",\n  \"codigo\": \"{{codigoIncorrecto}}\",\n  \"nuevaPassword\": \"NoSeAplicara9\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Un código de 6 dígitos al azar: la probabilidad de acertar el real es de una en un millón",
+                  "pm.collectionVariables.set('codigoIncorrecto', String(Math.floor(Math.random() * 1000000)).padStart(6, '0'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Código 409', () => pm.response.to.have.status(409));",
+                  "const cuerpo = pm.response.json();",
+                  "pm.test('ErrorDto con status 409', () => {",
+                  "    pm.expect(cuerpo.status).to.eql(409);",
+                  "    pm.expect(cuerpo.mensaje).to.be.a('string').and.not.empty;",
+                  "    pm.expect(cuerpo.fechaHora).to.exist;",
+                  "});",
+                  "pm.test('Mensaje esperado', () => pm.expect(cuerpo.mensaje).to.eql(\"El código es incorrecto o ya venció. Si hiciste varios intentos, solicita un código nuevo.\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Código con formato inválido (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/usuarios/restablecer-contrasena",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{emailCliente2}}\",\n  \"codigo\": \"12ab\",\n  \"nuevaPassword\": \"NoSeAplicara9\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Código 400', () => pm.response.to.have.status(400));",
+                  "const cuerpo = pm.response.json();",
+                  "pm.test('ErrorDto con status 400', () => {",
+                  "    pm.expect(cuerpo.status).to.eql(400);",
+                  "    pm.expect(cuerpo.mensaje).to.be.a('string').and.not.empty;",
+                  "    pm.expect(cuerpo.fechaHora).to.exist;",
+                  "});",
+                  "pm.test('Mensaje esperado', () => pm.expect(cuerpo.mensaje).to.eql(\"Datos de solicitud inválidos\"));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "08 Errores",
+      "description": "Saltos de estado, pausa sin motivo, recurso inexistente y validaciones.",
+      "item": [
+        {
+          "name": "Login admin asignado",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/login",
+            "description": "Inicio de sesión con sesión de servidor. El cuerpo no se muestra en el reporte.",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "username",
+                  "value": "{{permAdminAsignadoEmail}}",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "{{permAdminAsignadoPassword}}",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Código 200', () => pm.response.to.have.status(200));",
+                  "const cuerpo = pm.response.json();",
+                  "pm.test('Inicio de sesión exitoso', () => {",
+                  "    pm.expect(cuerpo.mensaje).to.eql('Inicio de sesión exitoso');",
+                  "    pm.expect(cuerpo.id).to.be.a('number').and.above(0);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Salto de estado Abierto → Resuelto (409)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/tickets/{{ticketPermisosId}}/estado",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nuevoEstado\": \"Resuelto\",\n  \"causaRaiz\": \"x\",\n  \"accionesCorrectivas\": \"x\",\n  \"pruebasPosteriores\": \"x\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Código 409', () => pm.response.to.have.status(409));",
+                  "const cuerpo = pm.response.json();",
+                  "pm.test('ErrorDto con status 409', () => {",
+                  "    pm.expect(cuerpo.status).to.eql(409);",
+                  "    pm.expect(cuerpo.mensaje).to.be.a('string').and.not.empty;",
+                  "    pm.expect(cuerpo.fechaHora).to.exist;",
+                  "});",
+                  "pm.test('Mensaje contiene el motivo', () => pm.expect(cuerpo.mensaje).to.include(\"Salto de estado rechazado\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Abierto → Registrado",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/tickets/{{ticketPermisosId}}/estado",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nuevoEstado\": \"Registrado\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Código 200', () => pm.response.to.have.status(200));",
+                  "const ticket = pm.response.json();",
+                  "pm.test('El ticket queda en Registrado', () => pm.expect(ticket.estadoNombre).to.eql('Registrado'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Registrado → En proceso",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/tickets/{{ticketPermisosId}}/estado",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nuevoEstado\": \"En proceso\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Código 200', () => pm.response.to.have.status(200));",
+                  "const ticket = pm.response.json();",
+                  "pm.test('El ticket queda en En proceso', () => pm.expect(ticket.estadoNombre).to.eql('En proceso'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Pausa sin motivo (409)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/tickets/{{ticketPermisosId}}/estado",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nuevoEstado\": \"En pausa\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Código 409', () => pm.response.to.have.status(409));",
+                  "const cuerpo = pm.response.json();",
+                  "pm.test('ErrorDto con status 409', () => {",
+                  "    pm.expect(cuerpo.status).to.eql(409);",
+                  "    pm.expect(cuerpo.mensaje).to.be.a('string').and.not.empty;",
+                  "    pm.expect(cuerpo.fechaHora).to.exist;",
+                  "});",
+                  "pm.test('Mensaje esperado', () => pm.expect(cuerpo.mensaje).to.eql(\"El motivo es obligatorio para cambiar el estado a 'En pausa'.\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Resuelto sin documentación (409)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/tickets/{{ticketPermisosId}}/estado",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nuevoEstado\": \"Resuelto\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Código 409', () => pm.response.to.have.status(409));",
+                  "const cuerpo = pm.response.json();",
+                  "pm.test('ErrorDto con status 409', () => {",
+                  "    pm.expect(cuerpo.status).to.eql(409);",
+                  "    pm.expect(cuerpo.mensaje).to.be.a('string').and.not.empty;",
+                  "    pm.expect(cuerpo.fechaHora).to.exist;",
+                  "});",
+                  "pm.test('Mensaje contiene el motivo', () => pm.expect(cuerpo.mensaje).to.include(\"causa raíz\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ticket inexistente (404)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/tickets/999999999"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Código 404', () => pm.response.to.have.status(404));",
+                  "const cuerpo = pm.response.json();",
+                  "pm.test('ErrorDto con status 404', () => {",
+                  "    pm.expect(cuerpo.status).to.eql(404);",
+                  "    pm.expect(cuerpo.mensaje).to.be.a('string').and.not.empty;",
+                  "    pm.expect(cuerpo.fechaHora).to.exist;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cambio de estado sin nuevoEstado (400)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/tickets/{{ticketPermisosId}}/estado",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"motivo\": \"sin estado\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Código 400', () => pm.response.to.have.status(400));",
+                  "const cuerpo = pm.response.json();",
+                  "pm.test('ErrorDto con status 400', () => {",
+                  "    pm.expect(cuerpo.status).to.eql(400);",
+                  "    pm.expect(cuerpo.mensaje).to.be.a('string').and.not.empty;",
+                  "    pm.expect(cuerpo.fechaHora).to.exist;",
+                  "});",
+                  "pm.test('Mensaje esperado', () => pm.expect(cuerpo.mensaje).to.eql(\"Datos de solicitud inválidos\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Paginación inválida (400)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/notificaciones?page=-1"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Código 400', () => pm.response.to.have.status(400));",
+                  "const cuerpo = pm.response.json();",
+                  "pm.test('ErrorDto con status 400', () => {",
+                  "    pm.expect(cuerpo.status).to.eql(400);",
+                  "    pm.expect(cuerpo.mensaje).to.be.a('string').and.not.empty;",
+                  "    pm.expect(cuerpo.fechaHora).to.exist;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Registro con correo inválido (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/usuarios",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Sin Correo\",\n  \"email\": \"no-es-correo\",\n  \"password\": \"ClaveSegura1\",\n  \"rol\": \"CLIENTE\",\n  \"guid\": \"{{$guid}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Código 400', () => pm.response.to.have.status(400));",
+                  "const cuerpo = pm.response.json();",
+                  "pm.test('ErrorDto con status 400', () => {",
+                  "    pm.expect(cuerpo.status).to.eql(400);",
+                  "    pm.expect(cuerpo.mensaje).to.be.a('string').and.not.empty;",
+                  "    pm.expect(cuerpo.fechaHora).to.exist;",
+                  "});",
+                  "pm.test('Mensaje esperado', () => pm.expect(cuerpo.mensaje).to.eql(\"Datos de solicitud inválidos\"));",
+                  "pm.test('Detalle del campo email', () => pm.expect(pm.response.json().detalles.join(' ')).to.include('email'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login cliente",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/login",
+            "description": "Inicio de sesión con sesión de servidor. El cuerpo no se muestra en el reporte.",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "username",
+                  "value": "{{emailCliente}}",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "{{passwordCliente}}",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Código 200', () => pm.response.to.have.status(200));",
+                  "const cuerpo = pm.response.json();",
+                  "pm.test('Inicio de sesión exitoso', () => {",
+                  "    pm.expect(cuerpo.mensaje).to.eql('Inicio de sesión exitoso');",
+                  "    pm.expect(cuerpo.id).to.be.a('number').and.above(0);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Crear ticket sin campos (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/tickets",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Código 400', () => pm.response.to.have.status(400));",
+                  "const cuerpo = pm.response.json();",
+                  "pm.test('ErrorDto con status 400', () => {",
+                  "    pm.expect(cuerpo.status).to.eql(400);",
+                  "    pm.expect(cuerpo.mensaje).to.be.a('string').and.not.empty;",
+                  "    pm.expect(cuerpo.fechaHora).to.exist;",
+                  "});",
+                  "pm.test('Mensaje esperado', () => pm.expect(cuerpo.mensaje).to.eql(\"Datos de solicitud inválidos\"));",
+                  "const detalles = pm.response.json().detalles.join(' ');",
+                  "pm.test('Indica los campos obligatorios', () => {",
+                  "    pm.expect(detalles).to.include('categoriaId');",
+                  "    pm.expect(detalles).to.include('descripcion');",
+                  "    pm.expect(detalles).to.include('guid');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

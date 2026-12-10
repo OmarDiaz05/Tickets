@@ -1,0 +1,54 @@
+# Entorno desechable para correr la colección de Postman con Newman, sin tocar Neon ni el docker-compose principal.
+#   Levantar: docker compose --env-file .env.pruebas -f docker-compose.pruebas.yml up -d --build
+#   Borrar:   docker compose --env-file .env.pruebas -f docker-compose.pruebas.yml down -v
+name: tickets-pruebas
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-tickets_pruebas}
+      POSTGRES_USER: ${POSTGRES_USER:-pruebas_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en .env.pruebas}
+    ports:
+      - "127.0.0.1:${PRUEBAS_DB_PORT:-55432}:5432"
+    volumes:
+      - pruebas_db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-pruebas_user} -d ${POSTGRES_DB:-tickets_pruebas}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      - .env.pruebas
+    environment:
+      SPRING_PROFILES_ACTIVE: pruebas
+      APP_PORT: ${APP_PORT:-8081}
+      DB_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-tickets_pruebas}
+      DB_USERNAME: ${POSTGRES_USER:-pruebas_user}
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      MAIL_HABILITADO: "false"
+      STORAGE_TIPO: local
+      UPLOAD_DIR: /app/uploads
+    ports:
+      - "127.0.0.1:${APP_PORT:-8081}:${APP_PORT:-8081}"
+    volumes:
+      - pruebas_uploads:/app/uploads
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:${APP_PORT:-8081}/login || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+volumes:
+  pruebas_db:
+  pruebas_uploads:

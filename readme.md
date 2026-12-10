@@ -211,6 +211,51 @@ El proyecto incluye `Dockerfile` (multi-stage con Java 17), `.dockerignore` y `d
 
 Consulta la guía detallada en [docs/despliegue.md](docs/despliegue.md).
 
+### Pruebas con Postman
+
+La colección [postman/Pruebas_Completas.postman_collection.json](postman/Pruebas_Completas.postman_collection.json) recorre la API completa (77 peticiones con aserciones de código y cuerpo) contra un PostgreSQL desechable en Docker con el perfil `pruebas`. **No usa Neon ni el `docker-compose.yml` principal.**
+
+Con el perfil `pruebas` la aplicación:
+- crea 4 usuarios verificados (`cliente.fijo`, `cliente2.fijo`, `admin.fijo` y `admin2.fijo`, todos `@aragon.unam.mx`) con las contraseñas de `.env.pruebas`;
+- usa un código fijo de verificación de correo (`APP_CODIGO_VERIFICACION_PRUEBAS`), que se ignora fuera de este perfil;
+- deja el correo solo en el log y guarda los adjuntos en disco local.
+
+La aplicación no arranca si `pruebas` y `prod` están activos a la vez.
+
+**1. Variables (una sola vez).** Copia el archivo de ejemplo y reemplaza los marcadores `<definir>` con valores propios. `.env.pruebas` no se sube a Git.
+
+```powershell
+Copy-Item .env.pruebas.example .env.pruebas
+```
+
+**2. Levantar el entorno** (PostgreSQL limpio y la app en `http://localhost:8081`):
+
+```powershell
+docker compose --env-file .env.pruebas -f docker-compose.pruebas.yml up -d --build
+```
+
+**3. Correr la colección con Newman** (Node.js 18 o superior):
+
+```powershell
+cd postman
+npm install
+npm test
+```
+
+`npm test` espera a que la app responda, lee las contraseñas y el código de `.env.pruebas` (en la colección y el environment quedan vacíos), genera el archivo de más de 5 MB para la prueba de tamaño y deja el reporte HTML en `postman/reportes/` (ignorado por Git). Los cuerpos con contraseñas o códigos no se muestran en el reporte. Cada ejecución crea usuarios, tickets y guids nuevos, así que se puede correr varias veces seguidas sin reiniciar la base.
+
+Carpetas de la colección, en orden: 01 Autenticación, 02 Registro y verificación, 03 Ciclo de vida completo, 04 Permisos, 05 Comentarios y adjuntos, 06 Notificaciones, 07 Recuperación de contraseña y 08 Errores.
+
+Para usarla desde la app de Postman: importa la colección y `postman/pruebas.postman_environment.json`, captura las contraseñas y el código en el environment (sin guardarlos en el repositorio) y define la carpeta `postman` como directorio de trabajo, para que encuentre `postman/archivos`.
+
+**4. Apagar y borrar la base de pruebas:**
+
+```powershell
+docker compose --env-file .env.pruebas -f docker-compose.pruebas.yml down -v
+```
+
+`down -v` elimina los volúmenes de la base y de los adjuntos de prueba; sin `-v` se conservan para la siguiente ejecución.
+
 ---
 
 ## 8. Usuarios y datos de demostración

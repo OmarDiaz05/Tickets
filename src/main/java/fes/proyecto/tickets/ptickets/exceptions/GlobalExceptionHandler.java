@@ -10,6 +10,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import fes.proyecto.tickets.ptickets.dtos.ErrorDto;
@@ -49,6 +50,16 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(SolicitudInvalidaException.class)
     public ResponseEntity<ErrorDto> manejarSolicitudInvalida(SolicitudInvalidaException ex) {
         ErrorDto error = new ErrorDto(HttpStatus.BAD_REQUEST.value(), ex.getMessage());
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
+    }
+
+    /**
+     * Un archivo que supera spring.servlet.multipart.max-file-size lo rechaza el servidor al leer la
+     * petición, antes de la validación de ArchivoStorageService; se responde igual que esa validación.
+     */
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ErrorDto> manejarArchivoExcedido(MaxUploadSizeExceededException ex) {
+        ErrorDto error = new ErrorDto(HttpStatus.BAD_REQUEST.value(), "El archivo excede el tamaño máximo permitido de 5 MB.");
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
     }
 

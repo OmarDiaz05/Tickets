@@ -38,6 +38,12 @@ out/
 
 ### Secretos ###
 .env
+.env.pruebas
+
+### Pruebas con Postman/Newman ###
+postman/reportes/
+postman/node_modules/
+postman/archivos/excede-5mb.jpg
 
 # Almacenamiento de adjuntos 
 uploads/
