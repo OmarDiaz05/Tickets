@@ -60,12 +60,16 @@ public class AuthWebController {
             @RequestParam(value = "error", required = false) String error,
             @RequestParam(value = "logout", required = false) String logout,
             @RequestParam(value = "registrado", required = false) String registrado,
+            @RequestParam(value = "restablecida", required = false) String restablecida,
             Model model) {
         if (error != null) {
             model.addAttribute("mensajeError", "Correo o contraseña incorrectos, o cuenta deshabilitada.");
         }
         if (logout != null) {
             model.addAttribute("mensajeInfo", "Has cerrado sesión correctamente.");
+        }
+        if (restablecida != null) {
+            model.addAttribute("mensajeExito", "Tu contraseña se actualizó correctamente. Inicia sesión con la nueva contraseña.");
         }
         if ("verificado".equals(registrado)) {
             model.addAttribute("mensajeExito", "Correo verificado correctamente. Ya puedes iniciar sesión.");

@@ -212,6 +212,64 @@ public class EmailService {
 
         enviarCorreoHtml(destinatario, asunto, html, respaldoTexto);
     }
+    /** Código de 6 dígitos para restablecer la contraseña (vigente 10 minutos). */
+    public void enviarCodigoRecuperacion(String destinatario, String nombreUsuario, String codigo) {
+        String asunto = "Código para restablecer tu contraseña - Sistema de Tickets de Redes";
+        String respaldoTexto = String.format(
+                "Hola %s,\n\nTu código para restablecer la contraseña es: %s\nEste código vence en 10 minutos."
+                        + "\nSi no lo solicitaste, ignora este mensaje: tu contraseña no cambiará.",
+                nombreUsuario, codigo);
+
+        String html = """
+                <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 520px; margin: 0 auto; border: 1px solid #e0e0e0; border-radius: 10px; overflow: hidden;">
+                    <div style="background-color: #0d6efd; color: #ffffff; padding: 20px; text-align: center;">
+                        <h2 style="margin: 0; font-size: 20px;">Restablecer contraseña</h2>
+                        <p style="margin: 4px 0 0; font-size: 13px; opacity: 0.9;">FES Aragón — Soporte Técnico</p>
+                    </div>
+                    <div style="padding: 28px 24px; background-color: #ffffff; color: #212529;">
+                        <p style="margin-top: 0;">Hola <strong>%s</strong>,</p>
+                        <p>Recibimos una solicitud para restablecer la contraseña de tu cuenta. Ingresa este código en la página de recuperación:</p>
+                        <div style="background-color: #f8f9fa; border: 2px dashed #0d6efd; border-radius: 8px; padding: 16px; text-align: center; margin: 24px 0;">
+                            <span style="font-family: monospace; font-size: 32px; font-weight: bold; letter-spacing: 8px; color: #0d6efd;">%s</span>
+                        </div>
+                        <p style="font-size: 13px; color: #6c757d; margin-bottom: 0;">
+                            El código es válido durante <strong>10 minutos</strong>. Si no solicitaste este cambio, ignora este mensaje: tu contraseña no cambiará.
+                        </p>
+                    </div>
+                    <div style="background-color: #f1f3f5; padding: 12px 24px; text-align: center; font-size: 12px; color: #6c757d;">
+                        Notificación automática — Nunca compartas este código con nadie, ni con el soporte técnico.
+                    </div>
+                </div>
+                """.formatted(h(nombreUsuario), h(codigo));
+
+        enviarCorreoHtml(destinatario, asunto, html, respaldoTexto);
+    }
+
+    /** Aviso de seguridad al titular cuando su contraseña cambia por recuperación. */
+    public void enviarAvisoCambioContrasena(String destinatario, String nombreUsuario) {
+        String asunto = "Tu contraseña fue cambiada - Sistema de Tickets de Redes";
+        String respaldoTexto = String.format(
+                "Hola %s,\n\nLa contraseña de tu cuenta se cambió con un código de recuperación."
+                        + "\nSi no fuiste tú, solicita otro código de recuperación de inmediato y avisa al área de soporte.",
+                nombreUsuario);
+
+        String html = """
+                <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 520px; margin: 0 auto; border: 1px solid #e0e0e0; border-radius: 10px; overflow: hidden;">
+                    <div style="background-color: #198754; color: #ffffff; padding: 18px 24px;">
+                        <h3 style="margin: 0;">Contraseña actualizada</h3>
+                    </div>
+                    <div style="padding: 24px; background-color: #ffffff; color: #212529;">
+                        <p style="margin-top: 0;">Hola <strong>%s</strong>,</p>
+                        <p>La contraseña de tu cuenta se cambió correctamente con un código de recuperación.</p>
+                        <p style="font-size: 13px; color: #6c757d; margin-bottom: 0;">
+                            Si no fuiste tú, solicita otro código de recuperación de inmediato y avisa al área de soporte.
+                        </p>
+                    </div>
+                </div>
+                """.formatted(h(nombreUsuario));
+
+        enviarCorreoHtml(destinatario, asunto, html, respaldoTexto);
+    }
 }
 
 // ============================= CODIGO ANTERIOR PARA ENVIAR CORREOS SOLO PARA PRUEBAS EN TERMINAL

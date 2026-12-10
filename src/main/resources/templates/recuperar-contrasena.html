@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Recuperar contraseña')}"></head>
+<body>
+
+<nav th:replace="~{fragments/layout :: navbar(null, null)}"></nav>
+
+<main class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-md-6 col-lg-5">
+            <div class="card card-auth p-4">
+                <div class="text-center mb-4">
+                    <i class="bi bi-key-fill texto-primario-fesa fs-1"></i>
+                    <h1 class="h4 fw-bold mt-2 mb-1">¿Olvidaste tu contraseña?</h1>
+                    <p class="text-muted small mb-0">Escribe el correo de tu cuenta y te enviaremos un código de 6 dígitos para crear una nueva.</p>
+                </div>
+
+                <div th:if="${mensajeError}" class="alert alert-danger py-2 small" th:text="${mensajeError}"></div>
+
+                <form th:action="@{/recuperar-contrasena}" method="post">
+                    <div class="mb-4">
+                        <label for="emailRecuperacion" class="form-label fw-semibold">Correo electrónico</label>
+                        <input type="email" id="emailRecuperacion" name="email" th:value="${email}"
+                               class="form-control" required autofocus autocomplete="email" placeholder="">
+                    </div>
+                    <button type="submit" class="btn btn-primario w-100 fw-semibold">
+                        <i class="bi bi-envelope-arrow-up me-1"></i> Enviar código
+                    </button>
+                </form>
+
+                <div class="text-center mt-3">
+                    <a th:href="@{/recuperar-contrasena/restablecer(email=${email})}" class="small texto-primario-fesa text-decoration-none fw-semibold">
+                        Ya tengo un código
+                    </a>
+                </div>
+                <div class="text-center mt-3 border-top pt-3">
+                    <a th:href="@{/login}" class="small text-muted text-decoration-none">Volver al inicio de sesión</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+</body>
+</html>
