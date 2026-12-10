@@ -84,6 +84,18 @@ class EmailServicePlantillasTest {
     }
 
     @Test
+    void comentarioConEmojis_LlegaIntactoAlHtmlYAlTextoPlano() {
+        String texto = "Ya quedó 👍🏽 gracias 🙏 familia 👨‍👩‍👧 ✅ ⚠️ 🇲🇽";
+        emailService.enviarNotificacionNuevoComentario("admin@aragon.unam.mx", "Admin 😊", "FESA-2026-00D",
+                "Cliente 🙂", texto);
+
+        CorreoPendienteEvent correo = correoPublicado();
+        // El escape HTML no convierte los emojis en entidades ni los parte
+        assertThat(correo.contenidoHtml()).contains(texto).contains("Admin 😊").contains("Cliente 🙂");
+        assertThat(correo.respaldoTexto()).contains(texto);
+    }
+
+    @Test
     void correoGenerico_EscapaElCuerpoYConservaAcentos() {
         emailService.enviarCorreo("x@aragon.unam.mx", "Aviso", "Prioridad Crítica & urgente\n" + MALICIOSO);
 

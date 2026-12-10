@@ -52,12 +52,16 @@ public class SecurityConfig {
 
                 // Pantallas públicas de login, registro, verificación de correo y recursos estáticos (Puntos 4.8, 4.9 y 6.6)
                 .requestMatchers("/", "/login", "/registro/**", "/verificar-correo/**", "/css/**", "/js/**", "/images/**", "/error").permitAll()
+                // Recuperación de contraseña sin sesión (pantallas y API)
+                .requestMatchers("/recuperar-contrasena", "/recuperar-contrasena/**").permitAll()
 
                 // Registro público de usuarios y verificación de correo por API (Puntos 6.3 y 6.4)
                 .requestMatchers(HttpMethod.POST,
                         "/api/v1/usuarios",
                         "/api/v1/usuarios/verificar-correo",
-                        "/api/v1/usuarios/reenviar-codigo").permitAll()
+                        "/api/v1/usuarios/reenviar-codigo",
+                        "/api/v1/usuarios/recuperar-contrasena",
+                        "/api/v1/usuarios/restablecer-contrasena").permitAll()
 
                 // Vistas protegidas por rol (Punto 4.10) y módulo de tickets
                 .requestMatchers("/cliente/**").hasRole("CLIENTE")

@@ -26,6 +26,11 @@
                         <label for="password" class="form-label">Contraseña</label>
                         <input type="password" class="form-control" id="password" name="password"
                                placeholder="" required>
+                        <div class="text-end mt-1">
+                            <a th:href="@{/recuperar-contrasena}" class="small texto-primario-fesa text-decoration-none">
+                                ¿Olvidaste tu contraseña?
+                            </a>
+                        </div>
                     </div>
                     <button type="submit" class="btn btn-primario w-100 fw-semibold">Entrar</button>
                 </form>

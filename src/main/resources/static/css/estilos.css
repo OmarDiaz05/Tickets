@@ -492,3 +492,53 @@ footer {
 .notificacion-item .notificacion-fecha {
     font-size: 0.72rem;
 }
+
+/* ---------- Chat de comentarios: emojis y cámara ---------- */
+
+.menu-emojis {
+    width: 296px;
+    max-width: 92vw;
+}
+
+.rejilla-emojis {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    gap: 2px;
+    max-height: 220px;
+    overflow-y: auto;
+}
+
+.btn-emoji {
+    font-size: 1.2rem;
+    line-height: 1;
+    padding: 0.3rem 0;
+    border: none;
+    background: transparent;
+}
+
+.btn-emoji:hover,
+.btn-emoji:focus-visible {
+    background-color: var(--color-fondo);
+}
+
+.campo-archivo-chat {
+    min-width: 180px;
+}
+
+.camara-vista {
+    width: 100%;
+    max-height: 65vh;
+    object-fit: contain;
+    background-color: #000;
+}
+
+@media (max-width: 575.98px) {
+    .rejilla-emojis {
+        grid-template-columns: repeat(6, 1fr);
+    }
+
+    .campo-archivo-chat {
+        flex-basis: 100%;
+        order: 3;
+    }
+}

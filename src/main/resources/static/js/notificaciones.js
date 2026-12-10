@@ -61,7 +61,9 @@
 
     function mensajeCorto(texto) {
         if (!texto) return '';
-        return texto.length > LARGO_MENSAJE ? texto.substring(0, LARGO_MENSAJE - 1) + '…' : texto;
+        // Array.from separa por caracteres completos: el recorte nunca parte un emoji
+        const caracteres = Array.from(texto);
+        return caracteres.length > LARGO_MENSAJE ? caracteres.slice(0, LARGO_MENSAJE - 1).join('') + '…' : texto;
     }
 
     function aviso(texto) {

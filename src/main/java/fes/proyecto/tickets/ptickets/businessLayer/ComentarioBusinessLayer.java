@@ -32,6 +32,9 @@ import fes.proyecto.tickets.ptickets.security.UsuarioAutenticado;
 @Service
 public class ComentarioBusinessLayer {
 
+    /** Largo máximo del comentario, contado en caracteres Unicode (un emoji como 👍 cuenta 1). */
+    public static final int MAX_CARACTERES_COMENTARIO = 2000;
+
     private final IComentarioTicketRepository comentarioRepository;
     private final ITicketRepository ticketRepository;
     private final IUsuarioRepository usuarioRepository;
@@ -83,6 +86,12 @@ public class ComentarioBusinessLayer {
     public ComentarioTicketDto agregarComentario(int ticketId, String texto, MultipartFile archivo) {
         if (texto == null || texto.trim().isEmpty()) {
             throw new SolicitudInvalidaException("El texto del comentario es obligatorio.");
+        }
+        // Se cuentan code points y no unidades UTF-16, para que un emoji no cuente doble ni se parta
+        String textoLimpio = texto.trim();
+        if (textoLimpio.codePointCount(0, textoLimpio.length()) > MAX_CARACTERES_COMENTARIO) {
+            throw new SolicitudInvalidaException(
+                    "El comentario no debe exceder " + MAX_CARACTERES_COMENTARIO + " caracteres.");
         }
 
         Ticket ticket = ticketRepository.findById(ticketId)

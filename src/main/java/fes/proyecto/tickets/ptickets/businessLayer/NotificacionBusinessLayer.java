@@ -195,10 +195,25 @@ public class NotificacionBusinessLayer {
         return ticket.getEstado() != null ? ticket.getEstado().getNombre() : "";
     }
 
-    private static String recortar(String texto, int max) {
+    /**
+     * Recorta a {@code max} unidades UTF-16 (cabe en la columna en PostgreSQL y en H2) sin partir
+     * un emoji: nunca corta entre las dos mitades de un par sustituto ni deja un unidor (ZWJ) o
+     * selector de variación colgando al final.
+     */
+    static String recortar(String texto, int max) {
         if (texto == null) {
             return "";
         }
-        return texto.length() <= max ? texto : texto.substring(0, max - 1) + "…";
+        if (texto.length() <= max) {
+            return texto;
+        }
+        int fin = max - 1; // espacio para "…"
+        if (Character.isLowSurrogate(texto.charAt(fin)) && Character.isHighSurrogate(texto.charAt(fin - 1))) {
+            fin--;
+        }
+        while (fin > 0 && (texto.charAt(fin - 1) == '\u200D' || texto.charAt(fin - 1) == '\uFE0F')) {
+            fin--;
+        }
+        return texto.substring(0, fin) + "…";
     }
 }

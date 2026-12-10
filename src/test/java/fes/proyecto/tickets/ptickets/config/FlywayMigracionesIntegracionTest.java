@@ -34,7 +34,7 @@ class FlywayMigracionesIntegracionTest {
                 "select \"version\", \"description\", \"success\" from \"flyway_schema_history\""
                         + " where \"version\" is not null order by \"installed_rank\"");
 
-        assertEquals(3, filas.size());
+        assertEquals(4, filas.size());
         assertEquals("1", filas.get(0).get("version"));
         assertEquals("esquema inicial", filas.get(0).get("description"));
         assertEquals(Boolean.TRUE, filas.get(0).get("success"));
@@ -44,6 +44,9 @@ class FlywayMigracionesIntegracionTest {
         assertEquals("3", filas.get(2).get("version"));
         assertEquals("notificaciones", filas.get(2).get("description"));
         assertEquals(Boolean.TRUE, filas.get(2).get("success"));
+        assertEquals("4", filas.get(3).get("version"));
+        assertEquals("codigos recuperacion", filas.get(3).get("description"));
+        assertEquals(Boolean.TRUE, filas.get(3).get("success"));
     }
 
     @Test
