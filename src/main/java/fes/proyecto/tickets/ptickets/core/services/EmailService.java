@@ -156,6 +156,42 @@ public class EmailService {
 
         enviarCorreoHtml(destinatario, asunto, html, respaldoTexto);
     }
+
+    /** Aviso al administrador que recibe un ticket por asignación automática o por reasignación. */
+    public void enviarNotificacionAsignacion(
+            String destinatario,
+            String nombreAdmin,
+            String folio,
+            String estadoActual,
+            String motivo) {
+
+        String asunto = "Se te asignó el Ticket " + folio;
+        String respaldoTexto = String.format(
+                "Hola %s,\n\nSe te asignó el ticket %s (estado actual: %s).\nMotivo: %s",
+                nombreAdmin, folio, estadoActual, motivo);
+
+        String html = """
+                <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 540px; margin: 0 auto; border: 1px solid #dee2e6; border-radius: 10px; overflow: hidden;">
+                    <div style="background-color: #0d6efd; color: #ffffff; padding: 18px 24px;">
+                        <h3 style="margin: 0;">Ticket Asignado — %s</h3>
+                    </div>
+                    <div style="padding: 24px; background-color: #ffffff; color: #212529;">
+                        <p style="margin-top: 0;">Hola <strong>%s</strong>,</p>
+                        <p>Ahora eres el administrador responsable de este ticket:</p>
+                        <div style="background-color: #f8f9fa; border-left: 4px solid #0d6efd; padding: 12px 16px; margin: 16px 0;">
+                            <p style="margin: 0 0 6px;"><strong>Folio:</strong> %s</p>
+                            <p style="margin: 0 0 6px;"><strong>Estado actual:</strong> %s</p>
+                            <p style="margin: 0;"><strong>Motivo:</strong> %s</p>
+                        </div>
+                        <p style="font-size: 13px; color: #6c757d; margin-bottom: 0;">
+                            Ingresa al Sistema de Tickets de Redes para dar seguimiento a la falla.
+                        </p>
+                    </div>
+                </div>
+                """.formatted(folio, nombreAdmin, folio, estadoActual, motivo);
+
+        enviarCorreoHtml(destinatario, asunto, html, respaldoTexto);
+    }
 }
 
 // ============================= CODIGO ANTERIOR PARA ENVIAR CORREOS SOLO PARA PRUEBAS EN TERMINAL

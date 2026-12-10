@@ -133,6 +133,7 @@ class TicketBusinessLayerTest {
         t.setFolio("TICK-2026-0001");
         t.setEstado(estado);
         t.setUsuario(usuarioCliente);
+        t.setAdministradorAsignado(admin); // solo el admin asignado puede cambiar el estado
         t.setActivo(true);
         t.setFechaRegistro(LocalDateTime.now().minusHours(2));
         t.setDesdeCuando(LocalDateTime.now().minusHours(3));

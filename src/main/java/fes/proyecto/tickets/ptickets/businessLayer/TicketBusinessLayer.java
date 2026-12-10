@@ -483,6 +483,9 @@ public class TicketBusinessLayer {
             throw new ReglaNegocioException("No se puede cambiar el estado de un ticket inactivo o cancelado.");
         }
 
+        // Todos los administradores pueden ver el ticket, pero solo el asignado cambia su estado
+        validarAdministradorAsignado(SecurityContextHolder.getContext().getAuthentication(), ticket);
+
         String estadoActual = ticket.getEstado().getNombre();
         String nuevoEstado = normalizarNombreEstado(dtoIn.getNuevoEstado());
 
@@ -750,6 +753,11 @@ public class TicketBusinessLayer {
                 String nuevo = h.getEstadoNuevo() != null ? h.getEstadoNuevo().getNombre() : "";
                 String anterior = h.getEstadoAnterior() != null ? h.getEstadoAnterior().getNombre() : "";
 
+                // Asignaciones y reasignaciones de administrador: no son cambios de estado
+                if (anterior.equalsIgnoreCase(nuevo)) {
+                    continue;
+                }
+
                 if (fechaInicioAtencion == null && (ESTADO_REGISTRADO.equalsIgnoreCase(nuevo) || ESTADO_EN_PROCESO.equalsIgnoreCase(nuevo))) {
                     fechaInicioAtencion = h.getFechaHora();
                 }
@@ -778,6 +786,27 @@ public class TicketBusinessLayer {
 
         ticket.setDuracionAtencionMinutos(duracionAtencion);
         ticket.setDuracionInterrupcionMinutos(duracionInterrupcion);
+    }
+
+    /**
+     * Un ADMIN solo puede cambiar el estado de los tickets que tiene asignados.
+     * Las reglas del cliente (aceptar o rechazar en Resuelto) se validan aparte.
+     */
+    private void validarAdministradorAsignado(Authentication auth, Ticket ticket) {
+        if (auth == null || auth.getAuthorities().stream().noneMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()))) {
+            return;
+        }
+        Usuario asignado = ticket.getAdministradorAsignado();
+        if (asignado == null) {
+            throw new AccesoDenegadoException(
+                    "Este ticket aún no tiene administrador asignado; solo el administrador asignado puede cambiar su estado.");
+        }
+        boolean esElAsignado = auth.getPrincipal() instanceof UsuarioAutenticado sesion
+                && sesion.getId() == asignado.getId();
+        if (!esElAsignado) {
+            throw new AccesoDenegadoException(
+                    "Solo el administrador asignado (" + asignado.getNombre() + ") puede cambiar el estado de este ticket.");
+        }
     }
 
     private void validarTitularidadCliente(Authentication auth, Ticket ticket, String accion) {
