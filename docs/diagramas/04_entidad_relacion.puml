@@ -1,0 +1,196 @@
+@startuml
+title Diagrama Entidad-Relación — Esquema Real en PostgreSQL (Versión Final)
+
+top to bottom direction
+skinparam dpi 150
+skinparam shadowing false
+skinparam roundcorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+skinparam linetype ortho
+skinparam nodesep 40
+skinparam ranksep 45
+
+skinparam entity {
+    BackgroundColor #FFFFFF
+    BorderColor #1E40AF
+    HeaderBackgroundColor #DBEAFE
+}
+
+entity "roles" as roles #F0FDF4 {
+    * **id** : SERIAL <<PK>>
+    --
+    * nombre : VARCHAR(30) <<UK>>
+}
+
+entity "numeros_empleado" as numeros_empleado #FEF2F2 {
+    * **id** : SERIAL <<PK>>
+    --
+    * numero_empleado : VARCHAR(9) <<UK>>
+    nombre_referencia : VARCHAR(100)
+    * usado : BOOLEAN
+    * activo : BOOLEAN
+    * fecha_registro : TIMESTAMP
+}
+
+entity "estados_ticket" as estados_ticket #F0FDF4 {
+    * **id** : SERIAL <<PK>>
+    --
+    * nombre : VARCHAR(30) <<UK>>
+    * orden : INTEGER
+}
+
+entity "prioridades" as prioridades #F0FDF4 {
+    * **id** : SERIAL <<PK>>
+    --
+    * nombre : VARCHAR(30) <<UK>>
+    * nivel : INTEGER
+}
+
+entity "categorias_falla" as categorias_falla #F0FDF4 {
+    * **id** : SERIAL <<PK>>
+    --
+    * nombre : VARCHAR(50) <<UK>>
+}
+
+entity "usuarios" as usuarios #EFF6FF {
+    * **id** : SERIAL <<PK>>
+    --
+    * nombre : VARCHAR(50)
+    * email : VARCHAR(50) <<UK>>
+    * password : VARCHAR(100)
+    * rol : VARCHAR(20)
+    numero_empleado : VARCHAR(9) <<UK>>
+    telefono : VARCHAR(20)
+    * verificado : BOOLEAN
+    codigo_verificacion : VARCHAR(6)
+    * fecha_registro : TIMESTAMP
+    * activo : BOOLEAN
+    * guid : VARCHAR(64) <<UK>>
+}
+
+entity "codigos_verificacion" as codigos_verificacion #FEF2F2 {
+    * **id** : SERIAL <<PK>>
+    --
+    * usuario_id : INTEGER <<FK>>
+    * codigo : VARCHAR(10)
+    * vencimiento : TIMESTAMP
+    * intentos : INTEGER
+    * usado : BOOLEAN
+}
+
+entity "tickets" as tickets #EFF6FF {
+    * **id** : SERIAL <<PK>>
+    --
+    * folio : VARCHAR(30) <<UK>>
+    * guid : VARCHAR(64) <<UK>>
+    * usuario_id : INTEGER <<FK>>
+    administrador_asignado_id : INTEGER <<FK>>
+    * categoria_id : INTEGER <<FK>>
+    * prioridad_id : INTEGER <<FK>>
+    * estado_id : INTEGER <<FK>>
+    * descripcion : VARCHAR(2000)
+    * desde_cuando : TIMESTAMP
+    * area_afectada : VARCHAR(100)
+    * servicio_impactado : VARCHAR(100)
+    medio_transmision : VARCHAR(100)
+    * fecha_registro : TIMESTAMP
+    fecha_cierre : TIMESTAMP
+    causa_raiz : TEXT
+    acciones_correctivas : TEXT
+    pruebas_posteriores : TEXT
+    lecciones_aprendidas : TEXT
+    duracion_interrupcion_minutos : BIGINT
+    duracion_atencion_minutos : BIGINT
+    * encuesta_habilitada : BOOLEAN
+    * activo : BOOLEAN
+}
+
+entity "historial_estados" as historial_estados #FFF7ED {
+    * **id** : SERIAL <<PK>>
+    --
+    * ticket_id : INTEGER <<FK>>
+    estado_anterior_id : INTEGER <<FK>>
+    * estado_nuevo_id : INTEGER <<FK>>
+    * fecha_hora : TIMESTAMP
+    * usuario_id : INTEGER <<FK>>
+    motivo : TEXT
+}
+
+entity "encuestas_ticket" as encuestas_ticket #FFF7ED {
+    * **id** : SERIAL <<PK>>
+    --
+    * ticket_id : INTEGER <<FK, UK>>
+    * estrellas : INTEGER
+    comentario : VARCHAR(1000)
+    * fecha : TIMESTAMP
+}
+
+entity "comentarios_ticket" as comentarios_ticket #FFF7ED {
+    * **id** : SERIAL <<PK>>
+    --
+    * ticket_id : INTEGER <<FK>>
+    * usuario_id : INTEGER <<FK>>
+    * texto : TEXT
+    * fecha : TIMESTAMP
+}
+
+entity "adjuntos_ticket" as adjuntos_ticket #FFF7ED {
+    * **id** : SERIAL <<PK>>
+    --
+    * ticket_id : INTEGER <<FK>>
+    comentario_id : INTEGER
+    * usuario_id : INTEGER <<FK>>
+    * nombre : VARCHAR(200)
+    * tipo : VARCHAR(100)
+    * ruta : VARCHAR(255)
+    * tamano : BIGINT
+    * fecha : TIMESTAMP
+}
+
+' Relaciones físicas reales (FOREIGN KEY generadas por Hibernate en PostgreSQL)
+usuarios ||-[#1E40AF]-o{ codigos_verificacion : "usuario_id"
+usuarios ||-[#1E40AF]-o{ tickets : "reporta (usuario_id)"
+usuarios |o-[#1E40AF]-o{ tickets : "atiende (administrador_asignado_id)"
+categorias_falla ||-[#1E40AF]-o{ tickets : "categoria_id"
+prioridades ||-[#1E40AF]-o{ tickets : "prioridad_id"
+estados_ticket ||-[#1E40AF]-o{ tickets : "estado_id"
+
+tickets ||-[#1E40AF]-o{ historial_estados : "ticket_id"
+estados_ticket |o-[#1E40AF]-o{ historial_estados : "estado_anterior_id"
+estados_ticket ||-[#1E40AF]-o{ historial_estados : "estado_nuevo_id"
+usuarios ||-[#1E40AF]-o{ historial_estados : "usuario_id"
+
+tickets ||-[#1E40AF]-o| encuestas_ticket : "ticket_id (1:0..1 UK)"
+tickets ||-[#1E40AF]-o{ comentarios_ticket : "ticket_id"
+usuarios ||-[#1E40AF]-o{ comentarios_ticket : "usuario_id"
+
+tickets ||-[#1E40AF]-o{ adjuntos_ticket : "ticket_id"
+usuarios ||-[#1E40AF]-o{ adjuntos_ticket : "usuario_id"
+
+' Referencias lógicas (sin restricción FK física en PostgreSQL)
+numeros_empleado |o.[#B45309].o| usuarios : "ref. lógica\n(numero_empleado)"
+comentarios_ticket |o.[#B45309].o{ adjuntos_ticket : "ref. lógica\n(comentario_id)"
+
+note right of roles
+  **Auditoría de esquema real (Hibernate / PostgreSQL):**
+  • **roles**: poblada en DataInitializer, pero 'usuarios.rol'
+    es VARCHAR(20) sin FK física 'rol_id'.
+  • **numeros_empleado**: sin FK física hacia 'usuarios';
+    validación por cadena en UsuarioBusinessLayer.
+  • **adjuntos_ticket.comentario_id**: columna INTEGER
+    anulable sin FK física hacia 'comentarios_ticket'.
+  • **usuarios.codigo_verificacion**: existe físicamente, pero
+    el flujo activo usa la tabla 'codigos_verificacion'.
+end note
+
+legend bottom left
+  |= Color / Línea |= Significado |
+  | <#EFF6FF> Azul | Tablas núcleo (usuarios, tickets) |
+  | <#F0FDF4> Verde | Catálogos (roles, estados, prioridades, categorías) |
+  | <#FEF2F2> Rojo suave | Seguridad y verificación (numeros_empleado, codigos_verificacion) |
+  | <#FFF7ED> Ámbar suave | Seguimiento, auditoría y calidad (historial, comentarios, adjuntos, encuestas) |
+  | <color:#1E40AF>━━</color> | Restricción FOREIGN KEY física en PostgreSQL |
+  | <color:#B45309>┈┈</color> | Referencia lógica en código (sin FK física en BD) |
+endlegend
+@enduml

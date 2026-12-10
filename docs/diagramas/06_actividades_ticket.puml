@@ -1,0 +1,127 @@
+@startuml
+title Diagrama de Actividades — Ciclo de Vida Real de un Ticket (Versión Final)
+
+skinparam dpi 125
+skinparam shadowing false
+skinparam roundcorner 10
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+
+skinparam activity {
+    BackgroundColor #FFFFFF
+    BorderColor #2563EB
+    DiamondBackgroundColor #FEF3C7
+    DiamondBorderColor #D97706
+    DiamondFontStyle bold
+    ArrowColor #334155
+}
+skinparam swimlane {
+    BorderColor #475569
+    TitleBackgroundColor #E2E8F0
+    TitleFontStyle bold
+}
+
+|Cliente (ROLE_CLIENTE)|
+start
+:Iniciar sesión (POST /login)\ncon sesión JSESSIONID y token CSRF;
+:Capturar reporte de falla de red\n(categoría, prioridad, descripción, desdeCuándo,\nárea, servicio, medio, guid);
+
+|Sistema (TicketBusinessLayer / EmailService)|
+:Validar datos (@Valid) y\nverificar idempotencia por GUID;
+
+if (¿GUID repetido?) then (Sí — mismo cliente)
+    :Responder HTTP 208\ncon ticket existente; <<#FEF3C7>>
+    stop
+elseif (Sí — otro cliente)
+    :Rechazar HTTP 409\n(RecursoDuplicadoException); <<#FEE2E2>>
+    stop
+else (No)
+endif
+
+if (¿Correo del cliente verificado?) then (No)
+    :Rechazar HTTP 403\n("Debes verificar tu correo\nantes de levantar un ticket"); <<#FEE2E2>>
+    stop
+else (Sí)
+endif
+
+:Validar catálogos (CategoriaFalla,\nPrioridad y estado 'Abierto');
+:Generar folio único (FolioGenerator:\nFESA-<año>-<consecutivo base36>);
+:Asignar administrador activo al azar\n(elegirAdministradorAlAzar() o null);
+:Guardar Ticket en estado **Abierto**\ny registrar inicio en HistorialEstado; <<#DCFCE7>>
+
+|Administrador (ROLE_ADMIN)|
+:Consultar ticket en Panel Admin\n(/tickets/admin o GET /api/v1/tickets);
+:Aceptar y despachar reporte\n(**Abierto -> Registrado**);
+
+|Sistema (TicketBusinessLayer / EmailService)|
+:Validar transición en TRANSICIONES_PERMITIDAS,\nactualizar a **Registrado**, guardar historial y notificar correo; <<#DCFCE7>>
+
+|Administrador (ROLE_ADMIN)|
+:Iniciar diagnóstico técnico\n(**Registrado -> En proceso**);
+
+|Sistema (TicketBusinessLayer / EmailService)|
+:Actualizar a **En proceso**,\nguardar HistorialEstado y notificar correo; <<#DCFCE7>>
+
+repeat
+    |Administrador (ROLE_ADMIN)|
+    note right
+      **Seguimiento continuo (en paralelo):**
+      Cliente y Admin pueden publicar comentarios
+      (ComentarioBusinessLayer) y adjuntar archivos
+      <= 5 MB (AdjuntoBusinessLayer + ArchivoStorageService).
+    end note
+
+    if (¿Requiere pausar atención?) then (Sí)
+        :Ingresar motivo obligatorio\n(**En proceso -> En pausa**);
+        |Sistema (TicketBusinessLayer / EmailService)|
+        :Validar motivo, cambiar a **En pausa**,\nguardar historial y notificar correo; <<#FEF3C7>>
+        |Administrador (ROLE_ADMIN)|
+        :Reanudar diagnóstico\n(**En pausa -> En proceso**);
+        |Sistema (TicketBusinessLayer / EmailService)|
+        :Cambiar a **En proceso**,\nguardar historial y notificar correo; <<#DCFCE7>>
+    else (No)
+    endif
+
+    |Administrador (ROLE_ADMIN)|
+    :Registrar causa raíz, acciones correctivas\ny pruebas posteriores (obligatorios)\n(**En proceso -> Resuelto**);
+
+    |Sistema (TicketBusinessLayer / EmailService)|
+    :Validar campos técnicos, cambiar a **Resuelto**,\ncalcular duracionAtencionMinutos y\nduracionInterrupcionMinutos (sin pausas),\nguardar historial y notificar al cliente; <<#DCFCE7>>
+
+    |Cliente (ROLE_CLIENTE)|
+    :Revisar solución aplicada\n(ticket en estado **Resuelto**);
+
+    if (¿Acepta la solución?) then (No — Rechazar)
+        |Cliente (ROLE_CLIENTE)|
+        :Enviar motivo obligatorio de rechazo\n(POST /tickets/{id}/rechazar-solucion); <<#FEE2E2>>
+        |Sistema (TicketBusinessLayer / EmailService)|
+        :Regresar a **En proceso**,\nencuestaHabilitada = false,\nguardar historial y notificar al Admin; <<#FEE2E2>>
+    else (Sí — Aceptar)
+        |Cliente (ROLE_CLIENTE)|
+        :Registrar lecciones aprendidas\n(POST /tickets/{id}/aceptar-solucion);
+        |Sistema (TicketBusinessLayer / EmailService)|
+        :Cambiar a **Cerrado**, fijar fechaCierre,\nencuestaHabilitada = true, guardar historial\ny notificar a Cliente y Admin; <<#DCFCE7>>
+        break
+    endif
+repeat while (Solución rechazada — regresa a En proceso)
+
+|Cliente (ROLE_CLIENTE)|
+if (¿Responder encuesta de satisfacción?) then (Sí)
+    :Calificar 1 a 5 estrellas y\ncomentario opcional (una sola vez);
+    |Sistema (TicketBusinessLayer / EmailService)|
+    :Guardar EncuestaTicket\n(EncuestaBusinessLayer); <<#DCFCE7>>
+else (No)
+endif
+
+|Sistema (TicketBusinessLayer / EmailService)|
+:Ticket en estado terminal **Cerrado**\n(disponible en Reporte Técnico FESA y métricas); <<#DBEAFE>>
+stop
+
+legend bottom left
+  |= Color |= Significado en el flujo |
+  | <#DCFCE7> Verde | Cambio de estado exitoso o registro persistido |
+  | <#FEF3C7> Ámbar | Decisión, pausa o respuesta idempotente (208) |
+  | <#FEE2E2> Rojo suave | Rechazo de validación (403/409) o rechazo de solución |
+  | <#DBEAFE> Azul | Estado terminal del ciclo de vida (Cerrado) |
+endlegend
+@enduml

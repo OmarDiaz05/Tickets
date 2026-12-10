@@ -1,0 +1,132 @@
+@startuml
+title Diagrama de Casos de Uso — Sistema de Tickets de Fallas de Redes (Versión Final)
+
+left to right direction
+skinparam dpi 140
+skinparam shadowing false
+skinparam roundcorner 12
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+skinparam actorStyle awesome
+skinparam packageStyle rectangle
+skinparam nodesep 14
+skinparam ranksep 45
+
+skinparam rectangle {
+    BackgroundColor #FFFFFF
+    BorderColor #334155
+    FontColor #0F172A
+    FontStyle bold
+}
+skinparam usecase {
+    BackgroundColor #FFFFFF
+    BorderColor #2563EB
+    FontColor #0F172A
+    ArrowColor #475569
+}
+skinparam actor {
+    BackgroundColor #EFF6FF
+    BorderColor #1D4ED8
+    FontColor #0F172A
+}
+
+' Actores Primarios (izquierda) con generalización UML convencional
+actor "Visitante\n(No autenticado)" as Visitante
+actor "Usuario Autenticado\n(Sesión activa)" as UsrAuth
+actor "Cliente\n(ROLE_CLIENTE)" as Cliente
+actor "Administrador\n(ROLE_ADMIN)" as Admin
+
+UsrAuth <|-- Cliente
+UsrAuth <|-- Admin
+
+' Actor Secundario (derecha)
+actor "Servidor SMTP\n(EmailService)" as SMTP <<Sistema externo>>
+
+rectangle "Sistema de Tickets de Atención a Fallas de Redes (FES Aragón)" {
+
+    package "1. Autenticación y Registro" as PkgAuth #EFF6FF {
+        usecase "UC-01: Registrarse como Cliente" as UC_RegCli
+        usecase "UC-02: Verificar correo electrónico\n(código de 6 dígitos)" as UC_Verif
+        usecase "UC-03: Reenviar código\nde verificación" as UC_Reenv
+        usecase "UC-04: Registrarse como Administrador" as UC_RegAdm
+        usecase "UC-05: Validar número de empleado\n(autorizado, un solo uso)" as UC_ValEmp
+        usecase "UC-06: Iniciar sesión\n(Formulario Web / API REST)" as UC_Login
+        usecase "UC-07: Cerrar sesión" as UC_Logout
+        usecase "UC-08: Consultar documentación\nSwagger / OpenAPI" as UC_Swagger
+    }
+
+    package "2. Gestión de Usuarios" as PkgUsr #F5F3FF {
+        usecase "UC-09: Consultar usuarios activos" as UC_ListUsr
+        usecase "UC-10: Actualizar perfil\n(IDOR: propio / cualquiera si Admin)" as UC_UpdUsr
+        usecase "UC-11: Deshabilitar o reactivar\nusuario (baja lógica)" as UC_DelUsr
+    }
+
+    package "3. Gestión de Tickets y Seguimiento" as PkgTkt #F0FDF4 {
+        usecase "UC-12: Crear ticket de falla\n(folio FESA + admin al azar)\n[Precondición: correo verificado]" as UC_CrearTkt
+        usecase "UC-13: Consultar mis tickets\ny detalle propio" as UC_MisTkt
+        usecase "UC-14: Listar y filtrar todos\nlos tickets (Panel Admin)" as UC_AdminTkt
+        usecase "UC-15: Cambiar estado técnico\n(Registrado, En proceso, En pausa, Resuelto)" as UC_Estado
+        usecase "UC-16: Aceptar solución y cerrar\n(lecciones aprendidas)" as UC_Aceptar
+        usecase "UC-17: Rechazar solución con motivo\n(regresa a En proceso)" as UC_Rechazar
+        usecase "UC-18: Consultar historial de estados\ny reporte técnico consolidado" as UC_Reporte
+        usecase "UC-19: Comentar y adjuntar evidencias\n(JPG, PNG, PDF, logs <= 5 MB)" as UC_ComAdj
+        usecase "UC-20: Responder encuesta de\nsatisfacción (1-5 estrellas)" as UC_Encuesta
+        usecase "UC-21: Consultar métricas de estados\ny promedios de encuestas" as UC_Metricas
+        usecase "UC-22: Enviar notificación\npor correo electrónico" as UC_Notif
+    }
+}
+
+' Separación vertical limpia de paquetes
+PkgAuth -[hidden]down-> PkgUsr
+PkgUsr -[hidden]down-> PkgTkt
+
+' Asociaciones UML convencionales (línea continua sin punta para actores primarios)
+Visitante -- UC_RegCli
+Visitante -- UC_Verif
+Visitante -- UC_RegAdm
+Visitante -- UC_Login
+Visitante -- UC_Swagger
+
+' Casos compartidos por ambos roles autenticados (heredados por Cliente y Admin)
+UsrAuth -- UC_Logout
+UsrAuth -- UC_ListUsr
+UsrAuth -- UC_UpdUsr
+UsrAuth -- UC_Reporte
+UsrAuth -- UC_ComAdj
+
+' Casos exclusivos de Cliente (ROLE_CLIENTE)
+Cliente -- UC_CrearTkt
+Cliente -- UC_MisTkt
+Cliente -- UC_Aceptar
+Cliente -- UC_Rechazar
+
+' Casos exclusivos de Administrador (ROLE_ADMIN)
+Admin -- UC_DelUsr
+Admin -- UC_AdminTkt
+Admin -- UC_Estado
+Admin -- UC_Metricas
+
+' Relaciones <<include>> (UML 2.5: Base ..> Incluido — ejecución obligatoria)
+UC_RegCli .[#1D4ED8].> UC_Notif : <<include>>
+UC_Reenv .[#1D4ED8].> UC_Notif : <<include>>
+UC_RegAdm .[#1D4ED8].> UC_ValEmp : <<include>>
+
+' Relaciones <<extend>> (UML 2.5: Extensión ..> Base — comportamiento condicional/opcional)
+UC_Reenv .[#047857].> UC_Verif : <<extend>>
+UC_Encuesta .[#047857].> UC_Aceptar : <<extend>>
+UC_Notif .[#047857].> UC_Estado : <<extend>>
+UC_Notif .[#047857].> UC_Aceptar : <<extend>>
+UC_Notif .[#047857].> UC_Rechazar : <<extend>>
+UC_Notif .[#047857].> UC_ComAdj : <<extend>>
+
+' Asociación hacia actor secundario externo
+UC_Notif --> SMTP
+
+legend bottom left
+  |= Símbolo |= Significado UML 2.5 |
+  | — | Asociación actor primario – caso de uso |
+  | ▷ | Generalización de actor (Cliente y Admin heredan de Usuario Autenticado) |
+  | <color:#1D4ED8>..> «include»</color> | Comportamiento obligatorio (Base → Incluido) |
+  | <color:#047857>..> «extend»</color> | Comportamiento condicional/opcional (Extensión → Base) |
+endlegend
+@enduml

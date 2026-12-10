@@ -1,0 +1,118 @@
+@startuml
+title Diagrama de Secuencia — Proceso de Autenticación Real (Spring Security + Sesión HTTP)
+
+autonumber "<b>[00]</b>"
+skinparam dpi 150
+skinparam shadowing false
+skinparam roundcorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+skinparam BoxPadding 12
+skinparam SequenceMessageAlign center
+<style>
+participant {
+    Padding 18
+}
+</style>
+
+skinparam sequence {
+    ArrowColor #1E3A8A
+    ActorBorderColor #1D4ED8
+    LifeLineBorderColor #64748B
+    ParticipantBackgroundColor #EFF6FF
+    ParticipantBorderColor #2563EB
+    DatabaseBackgroundColor #F0FDF4
+    DatabaseBorderColor #15803D
+    GroupBorderColor #334155
+    GroupHeaderFontStyle bold
+}
+
+actor "Usuario\n(Cliente / Admin)" as User
+boundary "Navegador Web /\nCliente REST" as Client
+
+box "Capa Web" #F8FAFC
+    control "AuthWebController" as AuthCtrl
+end box
+
+box "Pipeline de Spring Security (SecurityConfig + security/*)" #FEF2F2
+    control "SecurityFilterChain\n(CSRF + FormLogin)" as SecFilter
+    control "DaoAuthenticationProvider\n(Spring Security)" as AuthProv
+    control "UsuarioDetailsService" as Uds
+    control "PasswordEncoder\n(BCrypt)" as Bcrypt
+end box
+
+box "Persistencia" #F0FDF4
+    entity "IUsuarioRepository" as Repo
+    database "PostgreSQL\n(tabla usuarios)" as DB
+end box
+
+== Fase 1: Obtención del formulario de acceso y token CSRF ==
+
+User -> Client : Accede a /login
+Client -> SecFilter : GET /login
+SecFilter -> AuthCtrl : mostrarLogin(error, logout, registrado)
+activate AuthCtrl
+AuthCtrl --> Client : Renderiza templates/login.html\n+ Cookie XSRF-TOKEN (CookieCsrfTokenRepository)
+deactivate AuthCtrl
+Client --> User : Muestra formulario de inicio de sesión
+
+== Fase 2: Envío de credenciales y validación de protección CSRF ==
+
+User -> Client : Ingresa email (username) y contraseña
+Client -> SecFilter : POST /login (username, password,\nCookie XSRF-TOKEN + _csrf / X-XSRF-TOKEN)
+activate SecFilter
+
+alt #FEF2F2 Token CSRF ausente o inválido (CsrfException)
+    SecFilter -> SecFilter : AccesoDenegadoHandler.handle(CsrfException)
+    SecFilter --> Client : HTTP 403 Forbidden\nErrorDto(403, "Token CSRF ausente o inválido...")
+else #FFFFFF Token CSRF válido
+    == Fase 3: Verificación de identidad y contraseña BCrypt ==
+    SecFilter -> AuthProv : authenticate(UsernamePasswordAuthenticationToken)
+    activate AuthProv
+    AuthProv -> Uds : loadUserByUsername(username)
+    activate Uds
+    Uds -> Uds : Normaliza email = trim().toLowerCase()
+    Uds -> Repo : findByEmail(email)
+    activate Repo
+    Repo -> DB : SELECT * FROM usuarios WHERE email = ?
+    DB --> Repo : Registro Usuario (o vacío)
+    Repo --> Uds : Optional<Usuario>
+    deactivate Repo
+
+    alt #FEF2F2 Usuario no encontrado en BD
+        Uds --> AuthProv : lanza UsernameNotFoundException
+    else #F0FDF4 Usuario encontrado
+        Uds --> AuthProv : UsuarioAutenticado(id, email, passwordHash,\nautoridad ROLE_<ROL>, activo)
+        deactivate Uds
+        AuthProv -> AuthProv : Verifica isEnabled() (activo == true)
+        AuthProv -> Bcrypt : matches(rawPassword, passwordHash)
+        Bcrypt --> AuthProv : true / false
+    end
+
+    == Fase 4: Respuesta del sistema según resultado y tipo de cliente ==
+    alt #F0FDF4 Autenticación exitosa (usuario activo y hash BCrypt válido)
+        AuthProv --> SecFilter : Authentication válida (principal = UsuarioAutenticado)
+        deactivate AuthProv
+        SecFilter -> SecFilter : Crea sesión HTTP (JSESSIONID),\nguarda SecurityContext y renueva XSRF-TOKEN
+        alt Petición HTML (Accept: text/html, fuera de /api/)
+            alt Autoridad ROLE_ADMIN
+                SecFilter --> Client : HTTP 302 Redirect -> /tickets/admin
+            else Autoridad ROLE_CLIENTE
+                SecFilter --> Client : HTTP 302 Redirect -> /tickets/mis-tickets
+            end
+        else Petición API REST (Postman / Swagger / Fetch)
+            SecFilter -> SecFilter : RespuestaJson.escribir(200, IdDto)
+            SecFilter --> Client : HTTP 200 OK | IdDto(id, "Inicio de sesión exitoso")\n+ Cookies JSESSIONID y XSRF-TOKEN
+        end
+    else #FEF2F2 Fallo de autenticación (credenciales inválidas o cuenta inactiva)
+        AuthProv --> SecFilter : AuthenticationException
+        alt Petición HTML
+            SecFilter --> Client : HTTP 302 Redirect -> /login?error=true
+        else Petición API REST
+            SecFilter -> SecFilter : RespuestaJson.escribir(401, ErrorDto)
+            SecFilter --> Client : HTTP 401 Unauthorized\nErrorDto(401, "Correo o contraseña incorrectos")
+        end
+    end
+end
+deactivate SecFilter
+@enduml

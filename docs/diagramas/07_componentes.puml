@@ -1,0 +1,192 @@
+@startuml
+title Diagrama de Componentes — Arquitectura Modular por Capas (Versión Final)
+
+top to bottom direction
+set namespaceSeparator none
+skinparam dpi 135
+skinparam shadowing false
+skinparam roundcorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 10
+skinparam componentStyle uml2
+skinparam nodesep 22
+skinparam ranksep 34
+
+skinparam package {
+    BackgroundColor #F8FAFC
+    BorderColor #334155
+    FontStyle bold
+}
+skinparam component {
+    BackgroundColor #FFFFFF
+    BorderColor #2563EB
+}
+skinparam database {
+    BackgroundColor #EFF6FF
+    BorderColor #1D4ED8
+}
+
+package "Capa 1: Vistas Web (resources/templates + static)" as LayerVistas #EFF6FF {
+    [Plantillas Thymeleaf (14 vistas)\nlogin, registro-*, verificar-correo,\ntickets/*, fragments/*] as Templates
+    [Recursos Estáticos\nestilos.css, Bootstrap, Chart.js] as StaticRes
+}
+
+package "Capa 2: Controladores (Web Thymeleaf y API REST /api/v1)" as LayerCtrl #F0FDF4 {
+    package "Controladores Web" as SubWeb #FFFFFF {
+        [AuthWebController\n(controllers)] as AuthWebCtrl
+        [TicketWebController\n(webControllers)] as TicketWebCtrl
+    }
+    package "Controladores REST (/api/v1)" as SubRest #FFFFFF {
+        [UsuarioController] as UsrCtrl
+        [TicketController] as TktCtrl
+        [ComentarioController] as ComCtrl
+        [AdjuntoController] as AdjCtrl
+        [EncuestaController] as EncCtrl
+    }
+}
+
+package "Capa Transversal: Seguridad, Excepciones y Configuración" as LayerCross #FEF2F2 {
+    [SecurityConfig +\nPasswordConfig (BCrypt)] as SecCfg
+    [UsuarioDetailsService +\nUsuarioAutenticado] as SecUsr
+    [NoAutenticadoEntryPoint (401)\nAccesoDenegadoHandler (403)\n+ RespuestaJson] as SecErr
+    [GlobalExceptionHandler\n+ 7 Excepciones] as GlobEx
+    [OpenApiConfig (Swagger)\nDataInitializer (!prod)\nDemoDataInitializer (demo)] as CfgAux
+}
+
+package "Capa 3: Lógica de Negocio (businessLayer)" as LayerBiz #FFF7ED {
+    [UsuarioBusinessLayer] as UsrBiz
+    [VerificacionCorreoBusinessLayer] as VerBiz
+    [TicketBusinessLayer] as TktBiz
+    [ComentarioBusinessLayer] as ComBiz
+    [AdjuntoBusinessLayer] as AdjBiz
+    [EncuestaBusinessLayer] as EncBiz
+}
+
+package "Capa 4: Servicios Core, Helpers y DTOs" as LayerCore #F5F3FF {
+    [EmailService\n(core.services)] as EmailSvc
+    [ArchivoStorageService\n(core.services)] as FileSvc
+    [FolioGenerator +\nMappers (helpers)] as Helpers
+    [DTOs (23 clases)\nErrorDto, IdDto, TicketDto, etc.] as Dtos
+}
+
+package "Capa 5: Persistencia (repositories + entities)" as LayerRepo #ECFEFF {
+    [Repositorios de Usuarios\nIUsuario, INumeroEmpleado,\nICodigoVerificacion] as RepoUsr
+    [Repositorios de Tickets\nITicket + TicketSpecifications,\nIHistorialEstado] as RepoTkt
+    [Repositorios de Seguimiento\nIComentario, IAdjunto,\nIEncuestaTicket] as RepoExt
+    [Repositorios de Catálogos\nICategoriaFalla, IPrioridad,\nIEstadoTicket, IRol] as RepoCat
+    [12 Entidades JPA (entities)] as Entities
+}
+
+package "Capa 6: Infraestructura Externa / Docker" as LayerInfra #FEFCE8 {
+    database "PostgreSQL 16\n(tickets-postgres / Neon)" as PG
+    [Sistema de Archivos\n(/app/uploads)] as FS
+    [Servidor SMTP\n(JavaMailSender)] as SMTP
+}
+
+' Apilamiento estricto por capas para minimizar cruces
+Templates -[hidden]down-> AuthWebCtrl
+AuthWebCtrl -[hidden]down-> UsrBiz
+TktCtrl -[hidden]down-> TktBiz
+ComCtrl -[hidden]down-> ComBiz
+AdjCtrl -[hidden]down-> AdjBiz
+EncCtrl -[hidden]down-> EncBiz
+UsrBiz -[hidden]down-> EmailSvc
+TktBiz -[hidden]down-> Helpers
+AdjBiz -[hidden]down-> FileSvc
+EmailSvc -[hidden]down-> RepoUsr
+Helpers -[hidden]down-> RepoTkt
+FileSvc -[hidden]down-> RepoExt
+Entities -[hidden]down-> PG
+
+' Dependencias Capa 1 -> Capa 2
+Templates -[#64748B,dashed]-> AuthWebCtrl
+Templates -[#64748B,dashed]-> TicketWebCtrl
+Templates -[#64748B,dashed]-> StaticRes
+
+' Dependencias Transversales (Seguridad y Excepciones)
+SecCfg -[#1E40AF]-> SecUsr
+SecCfg -[#1E40AF]-> SecErr
+SecUsr -[#1E40AF]-> RepoUsr
+LayerCtrl -[#64748B,dashed]-> GlobEx : Manejo global de errores
+LayerCtrl -[#64748B,dashed]-> Dtos
+LayerBiz -[#64748B,dashed]-> Dtos
+
+' Dependencias Capa 2 -> Capa 3 (alineadas verticalmente)
+AuthWebCtrl -[#1E40AF]-> UsrBiz
+AuthWebCtrl -[#1E40AF]-> VerBiz
+UsrCtrl -[#1E40AF]-> UsrBiz
+UsrCtrl -[#1E40AF]-> VerBiz
+
+TicketWebCtrl -[#1E40AF]-> TktBiz
+TicketWebCtrl -[#1E40AF]-> ComBiz
+TicketWebCtrl -[#1E40AF]-> AdjBiz
+TicketWebCtrl -[#1E40AF]-> EncBiz
+TicketWebCtrl -[#B45309,dashed]-> RepoCat : Catálogos directos
+TicketWebCtrl -[#B45309,dashed]-> RepoUsr : Admins activos
+
+TktCtrl -[#1E40AF]-> TktBiz
+TktCtrl -[#1E40AF]-> ComBiz
+TktCtrl -[#1E40AF]-> AdjBiz
+TktCtrl -[#1E40AF]-> EncBiz
+ComCtrl -[#1E40AF]-> ComBiz
+AdjCtrl -[#1E40AF]-> AdjBiz
+EncCtrl -[#1E40AF]-> EncBiz
+
+' Dependencias Capa 3 -> Capa 4 y Capa 5
+UsrBiz -[#1E40AF]-> VerBiz
+UsrBiz -[#1E40AF]-> Helpers
+UsrBiz -[#1E40AF]-> RepoUsr
+
+VerBiz -[#1E40AF]-> EmailSvc
+VerBiz -[#1E40AF]-> RepoUsr
+
+TktBiz -[#1E40AF]-> EmailSvc
+TktBiz -[#1E40AF]-> Helpers
+TktBiz -[#1E40AF]-> RepoTkt
+TktBiz -[#1E40AF]-> RepoUsr
+TktBiz -[#1E40AF]-> RepoCat
+
+ComBiz -[#1E40AF]-> EmailSvc
+ComBiz -[#1E40AF]-> FileSvc
+ComBiz -[#1E40AF]-> RepoExt
+ComBiz -[#1E40AF]-> RepoTkt
+ComBiz -[#1E40AF]-> RepoUsr
+
+AdjBiz -[#1E40AF]-> FileSvc
+AdjBiz -[#1E40AF]-> RepoExt
+AdjBiz -[#1E40AF]-> RepoTkt
+AdjBiz -[#1E40AF]-> RepoUsr
+
+EncBiz -[#1E40AF]-> Helpers
+EncBiz -[#1E40AF]-> RepoExt
+EncBiz -[#1E40AF]-> RepoTkt
+
+' Inicializadores -> Repositorios
+CfgAux -[#64748B,dashed]-> RepoCat
+CfgAux -[#64748B,dashed]-> RepoUsr
+CfgAux -[#64748B,dashed]-> RepoTkt
+CfgAux -[#64748B,dashed]-> RepoExt
+
+' Capa 5 -> Capa 6
+RepoUsr -[#1E40AF]-> Entities
+RepoTkt -[#1E40AF]-> Entities
+RepoExt -[#1E40AF]-> Entities
+RepoCat -[#1E40AF]-> Entities
+Entities -[#0F766E,thickness=2]-> PG : Hibernate ORM / JDBC
+FileSvc -[#0F766E,thickness=2]-> FS : NIO Files (<= 5 MB)
+EmailSvc -[#B45309,dashed]-> SMTP : SMTP + STARTTLS / Log local
+
+note bottom of LayerCore
+  **Auditoría de placeholders vacíos:**
+  INotificacionService, NotificacionService y NotificacionDto
+  existen en el código como clases vacías sin referencias activas.
+end note
+
+legend bottom left
+  |= Línea |= Tipo de dependencia |
+  | <color:#1E40AF>━━▶</color> | Dependencia directa inyectada por Spring DI |
+  | <color:#0F766E><b>━━▶</b></color> | Integración con persistencia local / Docker |
+  | <color:#64748B>┈┈▶</color> | Dependencia transversal (vistas, DTOs, excepciones, seeders) |
+  | <color:#B45309>┈┈▶</color> | Acceso directo a catálogos o servicio externo SMTP |
+endlegend
+@enduml

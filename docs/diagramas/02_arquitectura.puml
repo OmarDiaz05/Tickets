@@ -1,0 +1,140 @@
+@startuml
+title Diagrama de Arquitectura General — Sistema de Tickets de Fallas de Redes (Versión Final)
+
+top to bottom direction
+set namespaceSeparator none
+skinparam dpi 150
+skinparam shadowing false
+skinparam roundcorner 10
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 12
+skinparam componentStyle rectangle
+skinparam nodesep 24
+skinparam ranksep 34
+
+skinparam node {
+    BackgroundColor #F8FAFC
+    BorderColor #334155
+    FontStyle bold
+}
+skinparam package {
+    BackgroundColor #FFFFFF
+    BorderColor #2563EB
+    FontStyle bold
+}
+skinparam database {
+    BackgroundColor #EFF6FF
+    BorderColor #1D4ED8
+}
+skinparam cloud {
+    BackgroundColor #FFFBEB
+    BorderColor #D97706
+}
+
+actor "Usuario\n(Cliente / Administrador)" as User
+
+node "Capa Cliente (Acceso HTTP/HTTPS)" as ClientTier #F1F5F9 {
+    [Navegador Web\nThymeleaf + Bootstrap + Chart.js + Fetch API] as Browser
+    [Cliente API REST\nSwagger UI (/swagger-ui.html) / Postman] as ApiClient
+}
+
+node "Entorno Docker Compose (docker-compose.yml)" as DockerHost #F8FAFC {
+
+    node "Contenedor: tickets-app\n(eclipse-temurin:17-jre-alpine | Puerto 8081)" as AppContainer #FFFFFF {
+
+        package "Aplicación Spring Boot 4.1.2 (PticketsApplication)" as SpringApp {
+
+            package "1. Capa de Seguridad (Spring Security)" as SecLayer #FEF2F2 {
+                [SecurityConfig\nSecurityFilterChain | Sesión JSESSIONID\nCSRF Cookie XSRF-TOKEN] as SecFilter
+                [UsuarioDetailsService\n+ PasswordEncoder (BCrypt)] as AuthSvc
+                [NoAutenticadoEntryPoint (401)\nAccesoDenegadoHandler (403)\n+ RespuestaJson] as SecHandlers
+            }
+
+            package "2. Capa de Presentación y API (Web MVC)" as WebLayer #EFF6FF {
+                [Controladores Web Thymeleaf\nAuthWebController | TicketWebController\n(14 Plantillas HTML + estilos.css)] as WebCtrls
+                [Controladores REST (/api/v1/*)\nUsuario | Ticket | Comentario\nAdjunto | Encuesta] as RestCtrls
+                [GlobalExceptionHandler\n+ OpenApiConfig (SpringDoc)] as CrossWeb
+            }
+
+            package "3. Capa de Negocio (businessLayer)" as BizLayer #F0FDF4 {
+                [Núcleo de Usuarios y Tickets\nUsuarioBusinessLayer | TicketBusinessLayer\nVerificacionCorreoBusinessLayer] as BizCore
+                [Seguimiento y Calidad\nComentarioBusinessLayer\nAdjuntoBusinessLayer | EncuestaBusinessLayer] as BizExt
+            }
+
+            package "4. Servicios Core y Auxiliares" as CoreLayer #FFF7ED {
+                [EmailService\n(JavaMailSender)] as EmailSvc
+                [ArchivoStorageService\n(Límite 5 MB)] as StorageSvc
+                [FolioGenerator +\nMappers (helpers)] as Helpers
+            }
+
+            package "5. Capa de Acceso a Datos (Spring Data JPA / Hibernate)" as DataLayer #F5F3FF {
+                [12 Repositorios JPA\nITicketRepository + TicketSpecifications\nIUsuarioRepository | Catálogos | Seguimiento] as Repos
+                [Inicializadores de Datos\nDataInitializer (!prod)\nDemoDataInitializer (demo)] as Init
+            }
+        }
+
+        folder "Volumen Docker: tickets_uploads\n(/app/uploads)" as UploadsVol #FEF9C3
+    }
+
+    node "Contenedor: tickets-postgres\n(postgres:16-alpine | Puerto 5432 | healthcheck)" as DbContainer #EFF6FF {
+        database "PostgreSQL 16\nBase: tickets_db\n(12 tablas | ddl-auto=update)" as Postgres
+        folder "Volumen Docker: postgres_data\n(/var/lib/postgresql/data)" as PgVol #FEF9C3
+    }
+}
+
+cloud "Servicios Externos / Alternativos" as ExtServices {
+    [Servidor SMTP\nsmtp.gmail.com:587 (STARTTLS)\nMAIL_HABILITADO=true/false] as SmtpServer
+    database "PostgreSQL Neon Tech\n(Alternativa nube vía DB_URL en .env)" as NeonDb
+}
+
+' Apilamiento vertical limpio
+SecLayer -[hidden]down-> WebLayer
+WebLayer -[hidden]down-> BizLayer
+BizLayer -[hidden]down-> CoreLayer
+CoreLayer -[hidden]down-> DataLayer
+
+' Conexiones externas del cliente
+User -[#B45309,dashed]-> Browser : Interfaz gráfica
+User -[#B45309,dashed]-> ApiClient : Pruebas API
+Browser -[#B45309,dashed]-> SecFilter : HTTP + JSESSIONID + XSRF-TOKEN
+ApiClient -[#B45309,dashed]-> SecFilter : HTTP JSON + X-XSRF-TOKEN
+
+' Conexiones internas de Spring Boot (azul sólido)
+SecFilter -[#1E40AF]-> AuthSvc : POST /login
+SecFilter -[#1E40AF]-> SecHandlers : 401 / 403
+SecFilter -[#1E40AF]-> WebCtrls : Rutas HTML
+SecFilter -[#1E40AF]-> RestCtrls : Rutas /api/v1/*
+
+WebCtrls -[#1E40AF]-> BizCore
+WebCtrls -[#1E40AF]-> BizExt
+WebCtrls -[#64748B,dashed]-> Repos : Catálogos directos\n(TicketWebController)
+RestCtrls -[#1E40AF]-> BizCore
+RestCtrls -[#1E40AF]-> BizExt
+RestCtrls -[#64748B,dashed]-> CrossWeb : Manejo global de errores
+
+BizCore -[#1E40AF]-> Helpers
+BizCore -[#1E40AF]-> EmailSvc
+BizCore -[#1E40AF]-> Repos
+BizExt -[#1E40AF]-> StorageSvc
+BizExt -[#1E40AF]-> EmailSvc
+BizExt -[#1E40AF]-> Repos
+AuthSvc -[#1E40AF]-> Repos
+Init -[#1E40AF]-> Repos
+
+' Conexiones internas Docker / Volúmenes (verde azulado grueso)
+StorageSvc -[#0F766E,thickness=2]-> UploadsVol : NIO Files\n(JPG, PNG, PDF, LOG)
+Repos -[#0F766E,thickness=2]-> Postgres : JDBC (Red Docker interna)
+Postgres -[#0F766E,thickness=2]-> PgVol : Persistencia
+
+' Conexiones externas opcionales / alternativas (ámbar punteado)
+Repos -[#B45309,dashed]-> NeonDb : JDBC SSL (si DB_URL apunta a Neon)
+EmailSvc -[#B45309,dashed]-> SmtpServer : SMTP + STARTTLS\n(o log local si false)
+
+legend bottom left
+  |= Línea |= Tipo de conexión |
+  | <color:#1E40AF>━━▶</color> | Comunicación interna entre capas de Spring Boot |
+  | <color:#0F766E><b>━━▶</b></color> | Comunicación interna de Docker (contenedor / volumen) |
+  | <color:#B45309>┈┈▶</color> | Comunicación externa o alternativa configurable |
+  | <color:#64748B>┈┈▶</color> | Dependencia transversal o acceso directo a catálogos |
+endlegend
+@enduml

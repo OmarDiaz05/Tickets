@@ -1,0 +1,176 @@
+@startuml
+title Diagrama de Clases UML (Parte A) — Modelo de Dominio y Entidades JPA
+
+top to bottom direction
+set namespaceSeparator none
+skinparam dpi 140
+skinparam shadowing false
+skinparam roundcorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+skinparam classAttributeIconSize 0
+skinparam nodesep 35
+skinparam ranksep 40
+
+skinparam package {
+    BackgroundColor #F8FAFC
+    BorderColor #334155
+    FontStyle bold
+}
+skinparam class {
+    BackgroundColor #FFFFFF
+    BorderColor #2563EB
+    HeaderBackgroundColor #EFF6FF
+}
+
+package "Catálogos del Sistema (entities)" as PkgCat #F0FDF4 {
+    class CategoriaFalla {
+        - id : int
+        - nombre : String
+    }
+
+    class Prioridad {
+        - id : int
+        - nombre : String
+        - nivel : int
+    }
+
+    class EstadoTicket {
+        - id : int
+        - nombre : String
+        - orden : int
+    }
+
+    class Rol {
+        - id : int
+        - nombre : String
+    }
+}
+
+package "Núcleo del Dominio (entities)" as PkgCore #EFF6FF {
+    class Usuario {
+        - id : int
+        - nombre : String
+        - email : String
+        - password : String
+        - rol : String
+        - numeroEmpleado : String
+        - telefono : String
+        - verificado : boolean
+        - codigoVerificacion : String
+        - fechaRegistro : LocalDateTime
+        - activo : boolean
+        - guid : String
+    }
+
+    class Ticket {
+        - id : int
+        - folio : String
+        - guid : String
+        - descripcion : String
+        - desdeCuando : LocalDateTime
+        - areaAfectada : String
+        - servicioImpactado : String
+        - medioTransmision : String
+        - fechaRegistro : LocalDateTime
+        - fechaCierre : LocalDateTime
+        - causaRaiz : String
+        - accionesCorrectivas : String
+        - pruebasPosteriores : String
+        - leccionesAprendidas : String
+        - duracionInterrupcionMinutos : Long
+        - duracionAtencionMinutos : Long
+        - encuestaHabilitada : boolean
+        - activo : boolean
+    }
+}
+
+package "Seguridad y Control de Registro (entities)" as PkgSecEnt #FEF2F2 {
+    class CodigoVerificacion {
+        - id : Integer
+        - codigo : String
+        - vencimiento : LocalDateTime
+        - intentos : int
+        - usado : boolean
+    }
+
+    class NumeroEmpleado {
+        - id : int
+        - numeroEmpleado : String
+        - nombreReferencia : String
+        - usado : boolean
+        - activo : boolean
+        - fechaRegistro : LocalDateTime
+    }
+}
+
+package "Seguimiento, Auditoría y Calidad (entities)" as PkgTrack #FFF7ED {
+    class HistorialEstado {
+        - id : int
+        - fechaHora : LocalDateTime
+        - motivo : String
+        + getEstadoAnteriorNombre() : String
+        + getEstadoNuevoNombre() : String
+    }
+
+    class ComentarioTicket {
+        - id : Integer
+        - texto : String
+        - fecha : LocalDateTime
+    }
+
+    class AdjuntoTicket {
+        - id : Integer
+        - comentarioId : Integer
+        - nombre : String
+        - tipo : String
+        - ruta : String
+        - tamano : long
+        - fecha : LocalDateTime
+    }
+
+    class EncuestaTicket {
+        - id : int
+        - estrellas : int
+        - comentario : String
+        - fecha : LocalDateTime
+    }
+}
+
+' Orden vertical limpio
+PkgCat -[hidden]down-> PkgCore
+PkgCore -[hidden]down-> PkgTrack
+
+' Asociaciones JPA reales (con multiplicidades verificadas en @ManyToOne / @OneToOne)
+Ticket "*" --> "1" Usuario : usuario (cliente)
+Ticket "*" --> "0..1" Usuario : administradorAsignado
+Ticket "*" --> "1" CategoriaFalla : categoria
+Ticket "*" --> "1" Prioridad : prioridad
+Ticket "*" --> "1" EstadoTicket : estado
+
+CodigoVerificacion "*" --> "1" Usuario : usuario
+
+HistorialEstado "*" --> "1" Ticket : ticket
+HistorialEstado "*" --> "0..1" EstadoTicket : estadoAnterior
+HistorialEstado "*" --> "1" EstadoTicket : estadoNuevo
+HistorialEstado "*" --> "1" Usuario : usuario
+
+ComentarioTicket "*" --> "1" Ticket : ticket
+ComentarioTicket "*" --> "1" Usuario : usuario
+
+AdjuntoTicket "*" --> "1" Ticket : ticket
+AdjuntoTicket "*" --> "1" Usuario : usuario
+
+EncuestaTicket "0..1" --> "1" Ticket : ticket (unique)
+
+' Referencias lógicas (sin @ManyToOne en JPA)
+AdjuntoTicket .[#B45309].> ComentarioTicket : comentarioId\n(ref. lógica)
+Usuario .[#B45309].> NumeroEmpleado : numeroEmpleado\n(validación lógica)
+
+note bottom of Rol
+  Nota de auditoría:
+  Rol existe como entidad catálogo ('roles'),
+  pero Usuario almacena rol como String
+  ("CLIENTE" / "ADMIN") sin relación @ManyToOne.
+end note
+@enduml

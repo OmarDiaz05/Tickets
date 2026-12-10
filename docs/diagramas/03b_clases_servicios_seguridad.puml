@@ -1,0 +1,206 @@
+@startuml
+title Diagrama de Clases UML (Parte B) — Servicios, Seguridad, Excepciones y Helpers
+
+top to bottom direction
+set namespaceSeparator none
+skinparam dpi 140
+skinparam shadowing false
+skinparam roundcorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+skinparam classAttributeIconSize 0
+skinparam nodesep 26
+skinparam ranksep 34
+
+skinparam package {
+    BackgroundColor #F8FAFC
+    BorderColor #334155
+    FontStyle bold
+}
+skinparam class {
+    BackgroundColor #FFFFFF
+    BorderColor #2563EB
+    HeaderBackgroundColor #EFF6FF
+}
+
+package "businessLayer (Servicios de Lógica de Negocio)" as PkgBiz #F0FDF4 {
+    class UsuarioBusinessLayer {
+        + obtenerTodos() : List<UsuarioDto>
+        + agregar(dtoIn) : ResultadoRegistro
+        + obtenerPorId(id) : UsuarioDto
+        + actualizar(id, dtoIn) : IdDto
+        + borrar(id) : IdDto
+        + activar(id) : IdDto
+    }
+
+    class VerificacionCorreoBusinessLayer {
+        + {static} MINUTOS_VIGENCIA : int = 10
+        + {static} MAX_INTENTOS : int = 5
+        + generarYEnviarCodigo(usuario) : void
+        + verificarCodigo(email, codigo) : IdDto
+        + reenviarCodigo(email) : IdDto
+    }
+
+    class TicketBusinessLayer {
+        + {static} TRANSICIONES_PERMITIDAS : Map
+        + agregar(dtoIn, idUsuario) : ResultadoRegistro
+        + crear(dtoIn) : TicketDto
+        + obtenerTodos(filtro, page, size, sesion) : PaginaDto
+        + obtenerConteoPorEstado() : List<ConteoEstadoDto>
+        + cambiarEstado(ticketId, dtoIn) : TicketDto
+        + aceptarSolucion(ticketId, dtoIn) : TicketDto
+        + rechazarSolucion(ticketId, dtoIn) : TicketDto
+        + calcularDuraciones(ticket, hist, fecha) : void
+    }
+
+    class ComentarioBusinessLayer {
+        + listarPorTicket(ticketId) : List<ComentarioTicketDto>
+        + agregarComentario(ticketId, texto, archivo) : ComentarioTicketDto
+    }
+
+    class AdjuntoBusinessLayer {
+        + subirAdjunto(ticketId, archivo) : AdjuntoTicketDto
+        + listarPorTicket(ticketId) : List<AdjuntoTicketDto>
+        + prepararDescarga(adjuntoId) : DescargaAdjunto
+    }
+
+    class EncuestaBusinessLayer {
+        + registrarEncuesta(ticketId, dtoIn) : EncuestaTicketDto
+        + obtenerPorTicketId(ticketId) : EncuestaTicketDto
+        + obtenerResumenPromedios() : ResumenEncuestasDto
+    }
+
+    UsuarioBusinessLayer -[hidden]down-> ComentarioBusinessLayer
+    VerificacionCorreoBusinessLayer -[hidden]down-> AdjuntoBusinessLayer
+    TicketBusinessLayer -[hidden]down-> EncuestaBusinessLayer
+}
+
+package "core.services y helpers" as PkgCore #FFF7ED {
+    class EmailService {
+        - mailHabilitado : boolean
+        + enviarCorreoHtml(...) : void
+        + enviarCodigoVerificacion(...) : void
+        + enviarNotificacionCambioEstado(...) : void
+        + enviarNotificacionNuevoComentario(...) : void
+    }
+
+    class ArchivoStorageService {
+        + {static} TAMANO_MAXIMO_BYTES : long = 5MB
+        + guardarArchivo(archivo, ticketId) : ArchivoGuardado
+        + cargarComoRecurso(rutaRelativa) : Resource
+    }
+
+    class FolioGenerator {
+        + {static} PREFIJO : String = "FESA"
+        + {static} siguiente(anio, consecutivoMax) : String
+        + {static} consecutivoDe(folio) : int
+    }
+
+    class Mappers {
+        + {static} toDto(Usuario / Ticket / Historial / Encuesta)
+        + {static} toEntity(UsuarioDtoIn / TicketDtoIn)
+        + {static} toPaginaDto(Page<Ticket>) : PaginaDto
+    }
+}
+
+package "security y config (Autenticación y Autorización)" as PkgSec #FEF2F2 {
+    class "Spring Security User" as SpringUser <<Spring Security>>
+    interface UserDetailsService <<Spring Security>>
+    interface AuthenticationEntryPoint <<Spring Security>>
+    interface AccessDeniedHandler <<Spring Security>>
+
+    class SecurityConfig {
+        + securityFilterChain(http, ...) : SecurityFilterChain
+    }
+
+    class PasswordConfig {
+        + passwordEncoder() : PasswordEncoder
+    }
+
+    class UsuarioAutenticado {
+        - id : int
+        + getId() : int
+    }
+
+    class UsuarioDetailsService {
+        + loadUserByUsername(username) : UserDetails
+    }
+
+    class NoAutenticadoEntryPoint {
+        + commence(req, res, authEx) : void
+    }
+
+    class AccesoDenegadoHandler {
+        + handle(req, res, accessEx) : void
+    }
+
+    class RespuestaJson {
+        + escribir(response, status, cuerpo) : void
+    }
+}
+
+package "exceptions (Jerarquía y Manejo Global)" as PkgExc #F5F3FF {
+    class GlobalExceptionHandler {
+        + manejarValidacion(ex) : ResponseEntity<ErrorDto>
+        + manejarSolicitudInvalida(ex) : ResponseEntity<ErrorDto>
+        + manejarNoEncontrado(ex) : ResponseEntity<ErrorDto>
+        + manejarReglaNegocio(ex) : ResponseEntity<ErrorDto>
+        + manejarNoAutenticado(ex) : ResponseEntity<ErrorDto>
+        + manejarAccesoDenegado(ex) : ResponseEntity<ErrorDto>
+        + manejarErrorGeneral(ex) : ResponseEntity<ErrorDto>
+    }
+
+    class RuntimeException <<Java>>
+    class ReglaNegocioException
+    class RecursoDuplicadoException
+    class RecursoNoEncontradoException
+    class SolicitudInvalidaException
+    class AccesoDenegadoException
+    class NoAutenticadoException
+}
+
+' Distribución vertical limpia
+ComentarioBusinessLayer -[hidden]down-> EmailService
+AdjuntoBusinessLayer -[hidden]down-> ArchivoStorageService
+EncuestaBusinessLayer -[hidden]down-> FolioGenerator
+EmailService -[hidden]down-> SecurityConfig
+FolioGenerator -[hidden]down-> GlobalExceptionHandler
+
+' Dependencias de servicios
+UsuarioBusinessLayer --> VerificacionCorreoBusinessLayer
+UsuarioBusinessLayer ..> Mappers
+VerificacionCorreoBusinessLayer --> EmailService
+TicketBusinessLayer --> EmailService
+TicketBusinessLayer ..> FolioGenerator
+TicketBusinessLayer ..> Mappers
+ComentarioBusinessLayer --> ArchivoStorageService
+ComentarioBusinessLayer --> EmailService
+AdjuntoBusinessLayer --> ArchivoStorageService
+EncuestaBusinessLayer ..> Mappers
+
+' Herencia e implementación real en Security
+SpringUser <|-- UsuarioAutenticado
+UserDetailsService <|.. UsuarioDetailsService
+AuthenticationEntryPoint <|.. NoAutenticadoEntryPoint
+AccessDeniedHandler <|.. AccesoDenegadoHandler
+UsuarioDetailsService ..> UsuarioAutenticado
+NoAutenticadoEntryPoint --> RespuestaJson
+AccesoDenegadoHandler --> RespuestaJson
+SecurityConfig --> NoAutenticadoEntryPoint
+SecurityConfig --> AccesoDenegadoHandler
+SecurityConfig --> RespuestaJson
+SecurityConfig ..> PasswordConfig
+
+' Herencia real de Excepciones
+RuntimeException <|-- ReglaNegocioException
+ReglaNegocioException <|-- RecursoDuplicadoException
+RuntimeException <|-- RecursoNoEncontradoException
+RuntimeException <|-- SolicitudInvalidaException
+RuntimeException <|-- AccesoDenegadoException
+RuntimeException <|-- NoAutenticadoException
+GlobalExceptionHandler ..> ReglaNegocioException : 409
+GlobalExceptionHandler ..> RecursoNoEncontradoException : 404
+GlobalExceptionHandler ..> SolicitudInvalidaException : 400
+GlobalExceptionHandler ..> NoAutenticadoException : 401
+GlobalExceptionHandler ..> AccesoDenegadoException : 403
+@enduml
