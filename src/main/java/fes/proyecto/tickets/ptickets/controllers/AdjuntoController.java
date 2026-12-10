@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
+import fes.proyecto.tickets.ptickets.core.services.almacenamiento.ValidacionArchivo;
 import fes.proyecto.tickets.ptickets.businessLayer.AdjuntoBusinessLayer;
 import fes.proyecto.tickets.ptickets.businessLayer.AdjuntoBusinessLayer.DescargaAdjunto;
 import fes.proyecto.tickets.ptickets.dtos.AdjuntoTicketDto;
@@ -69,7 +70,7 @@ public class AdjuntoController {
         ContentDisposition disposition = (forzarDescarga
                 ? ContentDisposition.attachment()
                 : ContentDisposition.inline())
-                .filename(descarga.metadata().getNombre(), StandardCharsets.UTF_8)
+                .filename(ValidacionArchivo.nombreParaDescarga(descarga.metadata().getNombre()), StandardCharsets.UTF_8)
                 .build();
 
         return ResponseEntity.ok()

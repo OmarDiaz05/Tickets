@@ -69,6 +69,14 @@ MAIL_REMITENTE_NOMBRE=<definir>
 BREVO_API_KEY=<definir>
 MAIL_REMITENTE=<definir>
 
+# Almacenamiento de adjuntos: local (disco) o r2 (Cloudflare R2)
+STORAGE_TIPO=local
+# Solo con STORAGE_TIPO=r2
+R2_ACCOUNT_ID=<definir>
+R2_ACCESS_KEY_ID=<definir>
+R2_SECRET_ACCESS_KEY=<definir>
+R2_BUCKET=<definir>
+
 # Contraseñas de los usuarios de prueba y demostración (elige tus propios valores)
 APP_SEED_CLIENTE_PASSWORD=<definir>
 APP_SEED_ADMIN_PASSWORD=<definir>
@@ -90,6 +98,11 @@ APP_DEMO_ADMIN_PASSWORD=<definir>
 | `MAIL_REMITENTE_NOMBRE` | No | *(vacío)* | Nombre visible del remitente |
 | `BREVO_API_KEY` | Con `brevo` | *(vacío)* | Clave de API de Brevo |
 | `MAIL_REMITENTE` | Con `brevo` | *(vacío)* | Correo remitente verificado en Brevo (con `smtp` se usa `MAIL_USERNAME` si queda vacío) |
+| `STORAGE_TIPO` | No | `local` | `local` guarda los adjuntos en disco (`UPLOAD_DIR`); `r2` los guarda en Cloudflare R2 |
+| `R2_ACCOUNT_ID` | Con `r2` | *(vacío)* | Id de la cuenta de Cloudflare (endpoint `https://<id>.r2.cloudflarestorage.com`) |
+| `R2_ACCESS_KEY_ID` | Con `r2` | *(vacío)* | Access key del token de API de R2 |
+| `R2_SECRET_ACCESS_KEY` | Con `r2` | *(vacío)* | Secret key del token de API de R2 |
+| `R2_BUCKET` | Con `r2` | *(vacío)* | Bucket privado de R2; los archivos se descargan siempre a través de la aplicación |
 | `APP_SEED_CLIENTE_PASSWORD` | No | *(vacío)* | Contraseña del cliente fijo de prueba; sin valor, no se crea |
 | `APP_SEED_ADMIN_PASSWORD` | No | *(vacío)* | Contraseña del administrador fijo de prueba; sin valor, no se crea |
 | `APP_DEMO_CLIENTE_PASSWORD` | No | *(vacío)* | Contraseña del cliente de demostración (perfil `demo`) |

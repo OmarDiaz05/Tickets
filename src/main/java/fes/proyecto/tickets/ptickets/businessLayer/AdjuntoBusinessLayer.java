@@ -57,6 +57,8 @@ public class AdjuntoBusinessLayer {
 
         Usuario operador = validarYObtenerOperador(ticket);
         ArchivoGuardado guardado = storageService.guardarArchivo(archivo, ticketId);
+        // Si el guardado en la base falla, el archivo recién subido se elimina
+        storageService.eliminarSiSeRevierte(guardado.rutaRelativa());
 
         AdjuntoTicket entidad = new AdjuntoTicket();
         entidad.setTicket(ticket);

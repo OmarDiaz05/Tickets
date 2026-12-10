@@ -105,6 +105,8 @@ public class ComentarioBusinessLayer {
         AdjuntoTicket adjuntoGuardado = null;
         if (archivo != null && !archivo.isEmpty()) {
             ArchivoGuardado fisico = storageService.guardarArchivo(archivo, ticketId);
+            // Si el guardado en la base falla, el archivo recién subido se elimina
+            storageService.eliminarSiSeRevierte(fisico.rutaRelativa());
             AdjuntoTicket adj = new AdjuntoTicket();
             adj.setTicket(ticket);
             adj.setComentarioId(guardado.getId());
