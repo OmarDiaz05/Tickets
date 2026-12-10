@@ -28,19 +28,22 @@ class FlywayMigracionesIntegracionTest {
     private DataSource dataSource;
 
     @Test
-    void historialDeFlyway_RegistraV1yV2Exitosas() {
+    void historialDeFlyway_RegistraLasMigracionesExitosas() {
         // Las filas sin versión son marcadores internos de Flyway (p. ej. la creación de la tabla de historial)
         List<Map<String, Object>> filas = jdbcTemplate.queryForList(
                 "select \"version\", \"description\", \"success\" from \"flyway_schema_history\""
                         + " where \"version\" is not null order by \"installed_rank\"");
 
-        assertEquals(2, filas.size());
+        assertEquals(3, filas.size());
         assertEquals("1", filas.get(0).get("version"));
         assertEquals("esquema inicial", filas.get(0).get("description"));
         assertEquals(Boolean.TRUE, filas.get(0).get("success"));
         assertEquals("2", filas.get(1).get("version"));
         assertEquals("catalogos", filas.get(1).get("description"));
         assertEquals(Boolean.TRUE, filas.get(1).get("success"));
+        assertEquals("3", filas.get(2).get("version"));
+        assertEquals("notificaciones", filas.get(2).get("description"));
+        assertEquals(Boolean.TRUE, filas.get(2).get("success"));
     }
 
     @Test

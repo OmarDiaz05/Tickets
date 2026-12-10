@@ -1,6 +1,8 @@
 package fes.proyecto.tickets.ptickets.helpers;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
@@ -9,6 +11,7 @@ import org.springframework.data.domain.Page;
 
 import fes.proyecto.tickets.ptickets.dtos.EncuestaTicketDto;
 import fes.proyecto.tickets.ptickets.dtos.HistorialEstadoDto;
+import fes.proyecto.tickets.ptickets.dtos.NotificacionDto;
 import fes.proyecto.tickets.ptickets.dtos.PaginaDto;
 import fes.proyecto.tickets.ptickets.dtos.TicketDto;
 import fes.proyecto.tickets.ptickets.dtos.TicketDtoIn;
@@ -16,6 +19,7 @@ import fes.proyecto.tickets.ptickets.dtos.UsuarioDto;
 import fes.proyecto.tickets.ptickets.dtos.UsuarioDtoIn;
 import fes.proyecto.tickets.ptickets.entities.EncuestaTicket;
 import fes.proyecto.tickets.ptickets.entities.HistorialEstado;
+import fes.proyecto.tickets.ptickets.entities.Notificacion;
 import fes.proyecto.tickets.ptickets.entities.Ticket;
 import fes.proyecto.tickets.ptickets.entities.Usuario;
 
@@ -204,5 +208,44 @@ public class Mappers {
         dto.setComentario(entity.getComentario());
         dto.setFecha(entity.getFecha());
         return dto;
+    }
+
+    /** {@code ahora} es la hora del servidor con la que se calcula la fecha relativa ("hace 5 min"). */
+    public static NotificacionDto toDto(Notificacion n, LocalDateTime ahora) {
+        NotificacionDto dto = new NotificacionDto();
+        dto.setId(n.getId());
+        dto.setTitulo(n.getTitulo());
+        dto.setMensaje(n.getMensaje());
+        if (n.getTicket() != null) {
+            dto.setTicketId(n.getTicket().getId());
+            dto.setTicketFolio(n.getTicket().getFolio());
+        }
+        dto.setLeida(n.isLeida());
+        dto.setFecha(n.getFecha());
+        dto.setFechaRelativa(fechaRelativa(n.getFecha(), ahora));
+        return dto;
+    }
+
+    /** Texto corto en español: "hace un momento", "hace 5 min", "hace 3 h", "hace 2 días" o la fecha. */
+    public static String fechaRelativa(LocalDateTime fecha, LocalDateTime ahora) {
+        if (fecha == null) {
+            return "";
+        }
+        long minutos = Math.max(0, Duration.between(fecha, ahora).toMinutes());
+        if (minutos < 1) {
+            return "hace un momento";
+        }
+        if (minutos < 60) {
+            return "hace " + minutos + " min";
+        }
+        long horas = minutos / 60;
+        if (horas < 24) {
+            return "hace " + horas + " h";
+        }
+        long dias = horas / 24;
+        if (dias < 7) {
+            return dias == 1 ? "hace 1 día" : "hace " + dias + " días";
+        }
+        return fecha.format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
     }
 }

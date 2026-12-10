@@ -40,6 +40,7 @@
             </ul>
 
             <div class="d-flex align-items-center gap-2 acciones-usuario-nav">
+                <div th:replace="~{fragments/notificaciones :: campana}"></div>
                 <span class="usuario-pill-nav d-inline-flex align-items-center gap-2 text-truncate" style="max-width: 260px;">
                     <i class="bi bi-person-circle flex-shrink-0"></i>
                     <span class="text-truncate" th:text="${usuarioAutenticadoEmail != null ? usuarioAutenticadoEmail : 'Usuario'}">Usuario</span>

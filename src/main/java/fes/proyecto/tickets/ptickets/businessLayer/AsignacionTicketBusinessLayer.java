@@ -10,7 +10,6 @@ import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import fes.proyecto.tickets.ptickets.core.services.EmailService;
 import fes.proyecto.tickets.ptickets.entities.HistorialEstado;
 import fes.proyecto.tickets.ptickets.entities.Ticket;
 import fes.proyecto.tickets.ptickets.entities.Usuario;
@@ -36,17 +35,17 @@ public class AsignacionTicketBusinessLayer {
     private final ITicketRepository ticketRepository;
     private final IUsuarioRepository usuarioRepository;
     private final IHistorialEstadoRepository historialRepository;
-    private final EmailService emailService;
+    private final NotificacionBusinessLayer notificacionBusinessLayer;
 
     public AsignacionTicketBusinessLayer(
             ITicketRepository ticketRepository,
             IUsuarioRepository usuarioRepository,
             IHistorialEstadoRepository historialRepository,
-            @Nullable EmailService emailService) {
+            @Nullable NotificacionBusinessLayer notificacionBusinessLayer) {
         this.ticketRepository = ticketRepository;
         this.usuarioRepository = usuarioRepository;
         this.historialRepository = historialRepository;
-        this.emailService = emailService;
+        this.notificacionBusinessLayer = notificacionBusinessLayer;
     }
 
     /**
@@ -113,13 +112,9 @@ public class AsignacionTicketBusinessLayer {
         h.setMotivo(motivo);
         historialRepository.save(h);
 
-        if (emailService != null && nuevoAdmin != null) {
-            emailService.enviarNotificacionAsignacion(
-                    nuevoAdmin.getEmail(),
-                    nuevoAdmin.getNombre(),
-                    ticket.getFolio(),
-                    ticket.getEstado() != null ? ticket.getEstado().getNombre() : "",
-                    motivo);
+        // Aviso en la campana y por correo al administrador que recibe el ticket
+        if (notificacionBusinessLayer != null && nuevoAdmin != null) {
+            notificacionBusinessLayer.notificarTicketAsignado(ticket, nuevoAdmin, motivo);
         }
     }
 

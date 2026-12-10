@@ -17,6 +17,7 @@
             <span>Soporte de Redes · <span class="badge badge-marca-fesa text-uppercase ms-1">FES Aragón</span></span>
         </a>
         <div class="d-flex align-items-center gap-3" th:if="${nombreUsuario != null}">
+            <div th:replace="~{fragments/notificaciones :: campana}"></div>
             <span class="usuario-pill-nav d-inline-flex align-items-center gap-1">
                 <i class="bi bi-person-circle"></i>
                 <strong th:text="${nombreUsuario}">Usuario</strong>
