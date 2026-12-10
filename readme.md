@@ -265,6 +265,41 @@ docker compose --env-file .env.pruebas -f docker-compose.pruebas.yml down -v
 
 `down -v` elimina los volúmenes de la base y de los adjuntos de prueba; sin `-v` se conservan para la siguiente ejecución.
 
+### Pruebas de rendimiento con K6
+
+Los scripts de [k6/](k6/) usan el mismo entorno de Docker con el perfil `pruebas` (pasos 1 y 2 de la sección anterior); no tocan Neon. Con ese perfil la aplicación crea 50 clientes verificados, `carga01@aragon.unam.mx` a `carga50@aragon.unam.mx`, con la contraseña `APP_SEED_CARGA_PASSWORD` de `.env.pruebas`. Los scripts la leen de ese archivo, o de la variable `CARGA_PASSWORD` si la defines.
+
+| Script | Usuarios | Duración |
+| :--- | :--- | :--- |
+| `k6/humo.js` | 1 | 1 minuto |
+| `k6/carga.js` | 20 (subida y bajada de 30 s) | 3 minutos |
+| `k6/estres.js` | por etapas: 10 → 25 → 50 | 5 minutos |
+
+Cada usuario virtual inicia sesión una vez y en cada iteración lista sus tickets, ve el detalle de uno propio y crea uno nuevo con guid único. El token CSRF se toma de la cookie `XSRF-TOKEN`. Cada petición tiene checks y la etiqueta `tipo` (`login`, `listar`, `detalle`, `crear`), y los umbrales son p95 < 800 ms y menos de 1 % de errores (`http_req_failed`), en total y por tipo.
+
+Comandos (bash, desde la raíz del proyecto, con el Docker de pruebas levantado):
+
+```bash
+mkdir -p k6/reportes
+
+# Humo: 1 usuario, 1 minuto
+K6_WEB_DASHBOARD=true K6_WEB_DASHBOARD_EXPORT=k6/reportes/humo.html k6 run k6/humo.js
+
+# Carga: 20 usuarios, 2 minutos (más 30 s de subida y 30 s de bajada)
+K6_WEB_DASHBOARD=true K6_WEB_DASHBOARD_EXPORT=k6/reportes/carga.html k6 run k6/carga.js
+
+# Estrés: sube por etapas hasta 50 usuarios (con métricas en CSV para analizar cada etapa)
+K6_WEB_DASHBOARD=true K6_WEB_DASHBOARD_EXPORT=k6/reportes/estres.html k6 run --out csv=k6/reportes/estres-metricas.csv k6/estres.js
+```
+
+Mientras corre una prueba, el panel en vivo está en `http://localhost:5665`. Al terminar, cada prueba deja en `k6/reportes/` (ignorado por Git):
+
+- `<prueba>.html`: el panel de K6 exportado, con gráficas de tiempos, peticiones por segundo y errores.
+- `<prueba>-resumen.txt`: el resumen en texto (también sale en la consola), con p95, errores, peticiones por segundo, tiempos por tipo y el estado de cada umbral.
+- `<prueba>-resumen.json`: todas las métricas del resumen.
+
+Para apuntar a otra URL, agrega `-e BASE_URL=http://host:puerto` al comando. Cada corrida crea miles de tickets en la base de pruebas; para empezar de cero, bórrala con `down -v` y vuelve a levantarla.
+
 ---
 
 ## 8. Usuarios y datos de demostración

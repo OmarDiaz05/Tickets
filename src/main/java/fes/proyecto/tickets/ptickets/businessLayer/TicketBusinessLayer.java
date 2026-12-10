@@ -36,6 +36,7 @@ import fes.proyecto.tickets.ptickets.dtos.TicketDtoIn;
 import fes.proyecto.tickets.ptickets.dtos.TicketFiltroDto;
 import fes.proyecto.tickets.ptickets.entities.CategoriaFalla;
 import fes.proyecto.tickets.ptickets.entities.EstadoTicket;
+import fes.proyecto.tickets.ptickets.entities.FolioConsecutivo;
 import fes.proyecto.tickets.ptickets.entities.HistorialEstado;
 import fes.proyecto.tickets.ptickets.entities.Prioridad;
 import fes.proyecto.tickets.ptickets.entities.Ticket;
@@ -50,6 +51,7 @@ import fes.proyecto.tickets.ptickets.helpers.FolioGenerator;
 import fes.proyecto.tickets.ptickets.helpers.Mappers;
 import fes.proyecto.tickets.ptickets.repositories.ICategoriaFallaRepository;
 import fes.proyecto.tickets.ptickets.repositories.IEstadoTicketRepository;
+import fes.proyecto.tickets.ptickets.repositories.IFolioConsecutivoRepository;
 import fes.proyecto.tickets.ptickets.repositories.IHistorialEstadoRepository;
 import fes.proyecto.tickets.ptickets.repositories.IPrioridadRepository;
 import fes.proyecto.tickets.ptickets.repositories.ITicketRepository;
@@ -76,6 +78,8 @@ public class TicketBusinessLayer {
     public static final String ESTADO_CERRADO = "Cerrado";
     public static final String ROL_ADMIN = "ADMIN";
     public static final int TAMANIO_MAXIMO_PAGINA = 50;
+    /** Intentos para registrar un ticket cuando otro tomó el mismo folio al mismo tiempo. */
+    public static final int MAX_INTENTOS_FOLIO = 10;
 
     public static final Map<String, Set<String>> TRANSICIONES_PERMITIDAS = Map.of(
             ESTADO_ABIERTO, Set.of(ESTADO_REGISTRADO),
@@ -96,8 +100,10 @@ public class TicketBusinessLayer {
     private final IHistorialEstadoRepository historialRepository;
     private final TransactionTemplate transactionTemplate;
     private final NotificacionBusinessLayer notificacionBusinessLayer;
+    // Reserva del consecutivo de folio con bloqueo de fila; null en pruebas unitarias (usa el máximo de tickets)
+    private final IFolioConsecutivoRepository folioConsecutivoRepository;
 
-    // Constructor principal utilizado por Spring Boot (8 parámetros)
+    // Constructor principal utilizado por Spring Boot
     @Autowired
     public TicketBusinessLayer(
             ITicketRepository ticketRepository,
@@ -107,7 +113,9 @@ public class TicketBusinessLayer {
             IEstadoTicketRepository estadoRepository,
             IHistorialEstadoRepository historialRepository,
             PlatformTransactionManager transactionManager,
-            @Nullable NotificacionBusinessLayer notificacionBusinessLayer) {
+            @Nullable NotificacionBusinessLayer notificacionBusinessLayer,
+            @Nullable IFolioConsecutivoRepository folioConsecutivoRepository) {
+        this.folioConsecutivoRepository = folioConsecutivoRepository;
         this.ticketRepository = ticketRepository;
         this.usuarioRepository = usuarioRepository;
         this.categoriaRepository = categoriaRepository;
@@ -116,6 +124,20 @@ public class TicketBusinessLayer {
         this.historialRepository = historialRepository;
         this.transactionTemplate = transactionManager != null ? new TransactionTemplate(transactionManager) : null;
         this.notificacionBusinessLayer = notificacionBusinessLayer;
+    }
+
+    // Constructor de 8 parámetros sin reserva de folio con bloqueo (pruebas unitarias)
+    public TicketBusinessLayer(
+            ITicketRepository ticketRepository,
+            IUsuarioRepository usuarioRepository,
+            ICategoriaFallaRepository categoriaRepository,
+            IPrioridadRepository prioridadRepository,
+            IEstadoTicketRepository estadoRepository,
+            IHistorialEstadoRepository historialRepository,
+            PlatformTransactionManager transactionManager,
+            @Nullable NotificacionBusinessLayer notificacionBusinessLayer) {
+        this(ticketRepository, usuarioRepository, categoriaRepository, prioridadRepository,
+                estadoRepository, historialRepository, transactionManager, notificacionBusinessLayer, null);
     }
 
     // Constructor de 7 parámetros sin notificaciones (para TicketBusinessLayerTest)
@@ -181,20 +203,43 @@ public class TicketBusinessLayer {
 
     // Creación de ticket con asignación al azar e idempotencia
 
+    /**
+     * Registra el ticket. El folio es el consecutivo máximo del año + 1: si dos tickets se crean a la vez,
+     * ambos calculan el mismo folio y uno viola la clave única. En ese caso se reintenta en una transacción
+     * nueva (que recalcula el folio), hasta MAX_INTENTOS_FOLIO veces, con una espera aleatoria creciente
+     * para que las peticiones que chocaron no vuelvan a coincidir. Un guid repetido también llega aquí:
+     * el reintento lo detecta como registro previo.
+     */
     public ResultadoRegistro agregar(TicketDtoIn dtoIn, int idUsuarioSesion) {
-        if (transactionTemplate != null) {
+        if (transactionTemplate == null) {
+            return registrar(dtoIn, idUsuarioSesion, 1);
+        }
+        DataIntegrityViolationException ultimaColision = null;
+        for (int intento = 1; intento <= MAX_INTENTOS_FOLIO; intento++) {
             try {
-                return transactionTemplate.execute(status -> registrar(dtoIn, idUsuarioSesion));
+                int numeroIntento = intento;
+                return transactionTemplate.execute(status -> registrar(dtoIn, idUsuarioSesion, numeroIntento));
             } catch (DataIntegrityViolationException ex) {
-                log.warn("Colisión de folio o guid para el cliente {}: {}", idUsuarioSesion, ex.getMessage());
-                return transactionTemplate.execute(status -> registrar(dtoIn, idUsuarioSesion));
+                ultimaColision = ex;
+                log.warn("Colisión de folio o guid para el cliente {} (intento {} de {}).",
+                        idUsuarioSesion, intento, MAX_INTENTOS_FOLIO);
+                if (intento < MAX_INTENTOS_FOLIO) {
+                    esperarAntesDeReintentar(intento);
+                }
             }
-        } else {
-            return registrar(dtoIn, idUsuarioSesion);
+        }
+        throw ultimaColision;
+    }
+
+    private static void esperarAntesDeReintentar(int intento) {
+        try {
+            Thread.sleep(ThreadLocalRandom.current().nextLong(5, 15L * intento + 10));
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
         }
     }
 
-    private ResultadoRegistro registrar(TicketDtoIn dtoIn, int idUsuarioSesion) {
+    private ResultadoRegistro registrar(TicketDtoIn dtoIn, int idUsuarioSesion, int intento) {
         if (dtoIn == null) {
             throw new SolicitudInvalidaException("Los datos del ticket son obligatorios");
         }
@@ -237,10 +282,8 @@ public class TicketBusinessLayer {
 
         LocalDateTime ahora = LocalDateTime.now();
         int anio = ahora.getYear();
-        String folio = FolioGenerator.siguiente(anio, ticketRepository.obtenerConsecutivoMaximo(anio));
 
         Ticket ticket = Mappers.toEntity(dtoIn);
-        ticket.setFolio(folio);
         ticket.setUsuario(cliente);
         ticket.setAdministradorAsignado(elegirAdministradorAlAzar());
         ticket.setCategoria(categoria);
@@ -248,6 +291,10 @@ public class TicketBusinessLayer {
         ticket.setEstado(estadoInicial);
         ticket.setFechaRegistro(ahora);
         ticket.setActivo(true);
+
+        // El folio se reserva al final, justo antes de insertar, para que el bloqueo del consecutivo dure poco
+        String folio = FolioGenerator.siguiente(anio, reservarConsecutivo(anio, intento > 1));
+        ticket.setFolio(folio);
 
         Ticket guardado = ticketRepository.saveAndFlush(ticket);
 
@@ -843,6 +890,36 @@ public class TicketBusinessLayer {
         }
         return sesion.getAuthorities().stream()
                 .anyMatch(a -> ("ROLE_" + ROL_ADMIN).equals(a.getAuthority()));
+    }
+
+    /**
+     * Devuelve el consecutivo anterior al folio nuevo y deja reservado el siguiente. Con el repositorio
+     * de consecutivos, bloquea la fila del año hasta que termine la transacción, así las creaciones
+     * simultáneas esperan su turno en lugar de calcular el mismo folio.
+     * El folio más alto de tickets (una consulta que recorre los folios del año) solo se lee al crear la
+     * fila del año o en un reintento tras una colisión ({@code revisarTickets}), por si algún ticket se
+     * registró por otra vía. Si dos creaciones crean la fila del año a la vez, la clave primaria choca y
+     * agregar() reintenta.
+     */
+    private int reservarConsecutivo(int anio, boolean revisarTickets) {
+        if (folioConsecutivoRepository == null) {
+            return ticketRepository.obtenerConsecutivoMaximo(anio);
+        }
+        Optional<FolioConsecutivo> bloqueada = folioConsecutivoRepository.bloquearPorAnio(anio);
+        FolioConsecutivo fila;
+        int anterior;
+        if (bloqueada.isEmpty()) {
+            anterior = ticketRepository.obtenerConsecutivoMaximo(anio);
+            fila = new FolioConsecutivo(anio, anterior);
+        } else {
+            fila = bloqueada.get();
+            anterior = revisarTickets
+                    ? Math.max(fila.getUltimo(), ticketRepository.obtenerConsecutivoMaximo(anio)) // se lee con la fila bloqueada
+                    : fila.getUltimo();
+        }
+        fila.setUltimo(anterior + 1);
+        folioConsecutivoRepository.saveAndFlush(fila);
+        return anterior;
     }
 
     private Usuario elegirAdministradorAlAzar() {

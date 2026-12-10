@@ -45,5 +45,8 @@ postman/reportes/
 postman/node_modules/
 postman/archivos/excede-5mb.jpg
 
+### Pruebas de rendimiento con K6 ###
+k6/reportes/
+
 # Almacenamiento de adjuntos 
 uploads/

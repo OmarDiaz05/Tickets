@@ -113,6 +113,43 @@ class DataInitializerTest {
         verify(passwordEncoder).encode("clave-admin2-prueba");
     }
 
+    private DataInitializer conCarga(String... perfiles) {
+        org.springframework.mock.env.MockEnvironment entorno = new org.springframework.mock.env.MockEnvironment();
+        entorno.setActiveProfiles(perfiles);
+        return new DataInitializer(numeroEmpleadoRepository, usuarioRepository, passwordEncoder,
+            null, null, null, null, entorno, "clave-carga-prueba");
+    }
+
+    @Test
+    void run_PerfilPruebas_Crea50UsuariosDeCargaVerificados() {
+        when(numeroEmpleadoRepository.count()).thenReturn(7L);
+        when(usuarioRepository.existsByEmail(anyString())).thenReturn(false);
+        when(passwordEncoder.encode("clave-carga-prueba")).thenReturn("hash-carga");
+
+        conCarga("pruebas").run();
+
+        org.mockito.ArgumentCaptor<Usuario> captor = org.mockito.ArgumentCaptor.forClass(Usuario.class);
+        verify(usuarioRepository, times(50)).save(captor.capture());
+        java.util.List<Usuario> creados = captor.getAllValues();
+        org.assertj.core.api.Assertions.assertThat(creados.get(0).getEmail()).isEqualTo("carga01@aragon.unam.mx");
+        org.assertj.core.api.Assertions.assertThat(creados.get(49).getEmail()).isEqualTo("carga50@aragon.unam.mx");
+        org.assertj.core.api.Assertions.assertThat(creados)
+            .allMatch(u -> u.isVerificado() && u.isActivo() && "CLIENTE".equals(u.getRol()) && "hash-carga".equals(u.getPassword()));
+        // Un solo hash BCrypt para los 50 usuarios
+        verify(passwordEncoder, times(1)).encode("clave-carga-prueba");
+    }
+
+    @Test
+    void run_SinPerfilPruebas_NoCreaUsuariosDeCarga() {
+        when(numeroEmpleadoRepository.count()).thenReturn(7L);
+        when(usuarioRepository.existsByEmail(anyString())).thenReturn(false);
+
+        conCarga("default").run();
+
+        verify(usuarioRepository, never()).save(any(Usuario.class));
+        verify(passwordEncoder, never()).encode(anyString());
+    }
+
     @Test
     void run_DatosExistentes_NoDuplicaRegistros() {
         when(numeroEmpleadoRepository.count()).thenReturn(5L);
